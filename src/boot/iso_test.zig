@@ -1,5 +1,9 @@
 //! OSCraft — Boot Engine: ISO9660 Inspection Tests
 //!
+//! Verifies distro flavor detection from names/labels, synthetic ISO9660
+//! Primary Volume Descriptor parsing, and rejection of undersized or invalid
+//! ISO headers.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

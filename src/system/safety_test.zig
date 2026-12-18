@@ -1,5 +1,8 @@
 //! OSCraft — System Safety Tests
 //!
+//! Checks `/proc/mounts` parsing, protected mountpoint classification/errors,
+//! and GPT backup filename and dd argument generation.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

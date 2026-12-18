@@ -1,5 +1,9 @@
 //! OSCraft — Storage Engine: Btrfs Live Pooling & Inspection
 //!
+//! Models Btrfs devices, allocation profiles, and multi-device filesystems, and
+//! builds `btrfs device add/remove` argument vectors. Also parses human-readable
+//! size strings (B/KiB/MiB/GiB/TiB) and allocation mode tokens via StaticStringMap.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

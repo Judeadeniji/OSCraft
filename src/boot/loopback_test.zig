@@ -1,5 +1,8 @@
 //! OSCraft — Boot Engine: USB-Less GRUB Loopback Tests
 //!
+//! Checks generated GRUB stanzas for Ubuntu, Arch Linux, and custom command
+//! lines, plus validation failures when required entry fields are empty.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

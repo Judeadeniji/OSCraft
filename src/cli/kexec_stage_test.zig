@@ -1,5 +1,8 @@
 //! OSCraft — CLI kexec Stage Command Tests
 //!
+//! Checks kexec-stage flags/arguments and verifies runKexecStage records load
+//! and optional jump invocations in dry-run mode.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

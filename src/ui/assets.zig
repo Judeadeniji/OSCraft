@@ -1,5 +1,8 @@
 //! OSCraft — Embedded Webview Assets
 //!
+//! Embeds the Vite-built frontend bundle (HTML, CSS, JS, and route chunk) into
+//! the native GUI binary as nanoui assets served from `src/ui/dist`.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

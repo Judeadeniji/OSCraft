@@ -1,5 +1,7 @@
 //! OSCraft — CLI Scan Command Tests
 //!
+//! Checks scan command registration and flag defaults.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

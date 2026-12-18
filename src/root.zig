@@ -1,5 +1,9 @@
 //! OSCraft — Core Module Registry
 //!
+//! Public module registry for OSCraft. Re-exports the storage, boot, system,
+//! cli, and ui namespaces and imports every companion test file so
+//! `zig build test` runs the full suite from this root module.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

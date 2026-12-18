@@ -1,5 +1,9 @@
 //! OSCraft — Storage Engine: Topological & Behavioral Tests
 //!
+//! Covers gap discovery on empty, contiguous, out-of-order, and multi-boot
+//! disks; sub-1 MiB gap filtering; 1 MiB alignment planning; and insufficient
+//! or zero-size allocation errors.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

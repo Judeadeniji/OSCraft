@@ -1,5 +1,10 @@
 //! OSCraft — Boot Engine: ISO9660 Inspection & Flavor Auto-Detection
 //!
+//! Reads ISO9660 Primary Volume Descriptor bytes to extract the volume ID,
+//! detect the distribution flavor (Ubuntu/Casper, Arch, Fedora/Dracut,
+//! generic), and resolve the in-ISO kernel and initrd paths plus the default
+//! live-boot command line for that flavor.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

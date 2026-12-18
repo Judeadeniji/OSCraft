@@ -1,5 +1,9 @@
 //! OSCraft — Storage Engine: Live Disk Probing & Topology Discovery
 //!
+//! Reads Linux `/sys/block` without root to enumerate physical disks and their
+//! partitions, computes sizes from sysfs attributes, and filters virtual
+//! devices. Re-exports sfdisk parsing as a fallback and frees Disk allocations.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

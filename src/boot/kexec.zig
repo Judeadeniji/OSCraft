@@ -1,5 +1,10 @@
 //! OSCraft — Boot Engine: Zero-Reboot kexec Live Switching
 //!
+//! Models a validated kexec staging plan and formats `kexec -l`, `kexec -e`,
+//! and `kexec -u` argument vectors. Validation requires kernel, initrd, and
+//! cmdline plus a RAM/live boot indicator; DistroFlavor supplies known ISO
+//! command lines.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

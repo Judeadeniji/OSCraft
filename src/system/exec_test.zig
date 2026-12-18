@@ -1,5 +1,8 @@
 //! OSCraft — System Execution Tests
 //!
+//! Verifies dry-run SystemExecutor records partition and storage commands in
+//! history without launching processes.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

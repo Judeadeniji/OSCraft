@@ -1,5 +1,10 @@
 //! OSCraft — System Command Execution Engine
 //!
+//! Central command execution boundary for OSCraft. SystemExecutor duplicates
+//! argument vectors into an inspectable history and either records commands in
+//! dry_run mode or runs them live via std.process.run, failing on non-zero exit;
+//! provides helpers for partprobe, btrfs device add/remove, and kexec -e.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

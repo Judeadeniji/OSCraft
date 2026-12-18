@@ -1,5 +1,9 @@
 //! OSCraft — Storage Engine: Live Partition Allocation & Filesystem Expansion
 //!
+//! Plans live Btrfs expansion from the largest unallocated gap on a disk.
+//! Handles NVMe/eMMC partition node naming, finds the next free partition
+//! number, and builds `sgdisk` create and `btrfs device add` command arguments.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

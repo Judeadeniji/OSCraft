@@ -1,5 +1,9 @@
 //! OSCraft — Boot Engine: USB-Less GRUB Loopback Generator
 //!
+//! Generates GRUB 2 loopback menuentries that mount an ISO file as a loop
+//! device and boot its kernel/initrd directly from disk. Validates entry
+//! fields and substitutes the `$isofile` variable into the flavor command line.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

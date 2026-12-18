@@ -1,5 +1,9 @@
 //! OSCraft — Bootloader & UEFI NVRAM Sanitizer Tests
 //!
+//! Covers `efibootmgr` parsing, the current-entry deletion guard, boot-order
+//! reconstruction, orphan detection with protected folders, and path-traversal
+//! rejection when building orphan removal commands.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

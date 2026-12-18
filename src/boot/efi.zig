@@ -1,5 +1,10 @@
 //! OSCraft — Bootloader & UEFI NVRAM Sanitizer
 //!
+//! Parses `efibootmgr` output into a BootManager model (boot order, current
+//! entry, timeout, active entries) and builds safe `efibootmgr` delete and
+//! reorder arguments. Also cross-references ESP directory names against active
+//! NVRAM entries to find orphans and generate guardrailed `rm -rf` commands.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

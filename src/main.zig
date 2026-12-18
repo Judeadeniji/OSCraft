@@ -1,5 +1,9 @@
 //! OSCraft — Application Entry Point
 //!
+//! Entry point for the `oscraft` CLI binary. Wires stdin/stdout into `zli`
+//! InitOptions, initializes the OSCraft command tree, and runs it with process
+//! arguments.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

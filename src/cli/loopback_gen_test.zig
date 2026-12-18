@@ -1,5 +1,7 @@
 //! OSCraft — CLI Loopback Gen Command Tests
 //!
+//! Checks loopback-gen command registration and required positional arguments.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

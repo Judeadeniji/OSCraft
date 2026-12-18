@@ -1,5 +1,8 @@
 //! OSCraft — Application State & Web IPC Unit Tests
 //!
+//! Tests AppState lifecycle and selection, DTO serialization for the webview,
+//! boot-partition detection, and registered IPC service names.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

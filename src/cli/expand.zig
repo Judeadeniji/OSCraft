@@ -1,5 +1,9 @@
 //! OSCraft — CLI Live Storage Expansion Command Module
 //!
+//! Implements `oscraft expand`: probes a disk, computes gaps, builds a live
+//! Btrfs expansion plan, and either prints the simulated command sequence
+//! (default) or executes `sgdisk`, `partprobe`, and `btrfs device add` live.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

@@ -1,5 +1,8 @@
 //! OSCraft — Storage Engine: Live Disk Probing Tests
 //!
+//! Checks physical/virtual device filtering and sfdisk dump parsing with gap
+//! calculation.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

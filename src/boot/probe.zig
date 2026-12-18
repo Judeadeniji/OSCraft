@@ -1,5 +1,9 @@
 //! OSCraft — Boot Engine: Live EFI & ESP Directory Scanner
 //!
+//! Scans live EFI System Partition directories under `/boot/efi/EFI` via
+//! `std.Io` and combines them with `efibootmgr` output to identify orphaned EFI
+//! directories, mapping missing paths and non-directories to typed errors.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

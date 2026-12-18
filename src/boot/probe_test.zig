@@ -1,5 +1,8 @@
 //! OSCraft — Boot Engine: Live EFI & ESP Directory Scanner Tests
 //!
+//! Verifies orphan detection from a simulated ESP directory list paired with
+//! realistic `efibootmgr` output.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

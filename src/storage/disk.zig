@@ -1,5 +1,9 @@
 //! OSCraft — Storage Engine: Disk Topology & Gap Analysis
 //!
+//! Core storage topology model: partition-table/filesystem enums, Partition and
+//! Disk structs, and sector constants. Computes sorted unallocated gaps around
+//! GPT headers, finds usable gaps, and produces 1 MiB-aligned PartitionPlans.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

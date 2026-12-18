@@ -1,5 +1,9 @@
 //! OSCraft — CLI Boot Clean Command Module
 //!
+//! Implements `oscraft boot-clean`: queries `efibootmgr`, scans the ESP,
+//! reports active entries and orphaned EFI directories, and dispatches guarded
+//! `rm -rf` cleanup in live mode through SystemExecutor (dry-run by default).
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

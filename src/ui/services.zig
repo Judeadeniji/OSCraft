@@ -1,5 +1,9 @@
 //! OSCraft — Nanoui Webview IPC Services
 //!
+//! Holds shared AppState (probing, disk selection, status messages) and defines
+//! the nanoui IPC services: `storage.probeDisks` returns disk DTOs and
+//! `kernel.executeKexec` dispatches `kexec -e` in dry-run or live mode.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

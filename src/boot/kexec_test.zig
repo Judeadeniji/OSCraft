@@ -1,5 +1,9 @@
 //! OSCraft — Boot Engine: Zero-Reboot kexec Tests
 //!
+//! Checks kexec load/execute/unload argument construction, plan validation
+//! errors for incomplete or non-RAM configurations, and per-flavor default
+//! command lines.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

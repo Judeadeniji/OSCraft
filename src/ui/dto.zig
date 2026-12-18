@@ -1,5 +1,9 @@
 //! OSCraft — Webview Wire DTOs & Domain Mapping
 //!
+//! Defines JSON wire types (DiskDto, PartitionDto) for the webview and maps
+//! domain Disk/Partition data into them. Includes BootMountKind and
+//! isBootPartition heuristics for mountpoints, EFI filesystems, and live mounts.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

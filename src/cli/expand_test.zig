@@ -1,5 +1,7 @@
 //! OSCraft — CLI Live Storage Expansion Command Tests
 //!
+//! Checks expand command registration, flags, and defaults.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

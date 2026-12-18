@@ -1,5 +1,10 @@
 //! OSCraft — CLI kexec Stage Command Module
 //!
+//! Implements `oscraft kexec-stage <kernel> <initrd>`: validates a
+//! KexecStagePlan and dispatches `kexec -l`, optionally followed by `kexec -e`
+//! with --execute. Defaults to dry-run so commands are recorded but never load
+//! or boot a kernel.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

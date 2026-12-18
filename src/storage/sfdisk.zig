@@ -1,5 +1,9 @@
 //! OSCraft — Storage Engine: sfdisk Dump Parser
 //!
+//! Parses the text output of `sfdisk -d` into a Disk with partitions, sector
+//! size, total capacity, and node names. Used as a fallback when sysfs probing
+//! is unavailable.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

@@ -1,5 +1,9 @@
 //! OSCraft — CLI Loopback Gen Command Module
 //!
+//! Implements `oscraft loopback-gen <iso>`: parses a flavor flag (auto/ubuntu/
+//! arch/fedora/generic), resolves kernel and initrd paths, and prints a GRUB 2
+//! loopback menuentry suitable for `/etc/grub.d/40_custom`.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

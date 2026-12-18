@@ -1,5 +1,8 @@
 //! OSCraft — Storage Engine: Btrfs Companion Tests
 //!
+//! Checks human-size parsing, btrfs add/remove argument construction,
+//! allocation-mode parsing, and multi-device containment/capacity math.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

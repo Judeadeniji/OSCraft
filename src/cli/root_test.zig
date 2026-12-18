@@ -1,5 +1,8 @@
 //! OSCraft — CLI Interface Tests
 //!
+//! Verifies root CLI initialization registers the expected command tree and
+//! subcommands.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

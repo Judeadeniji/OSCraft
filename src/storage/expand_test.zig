@@ -1,5 +1,8 @@
 //! OSCraft — Storage Engine: Live Partition Allocation Tests
 //!
+//! Checks partition-number hole discovery, standard vs NVMe node formatting,
+//! and live expansion planning plus generated sgdisk/btrfs arguments.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

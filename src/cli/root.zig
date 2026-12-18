@@ -1,5 +1,9 @@
 //! OSCraft — CLI Interface Engine
 //!
+//! Builds the `zli` command tree for the `oscraft` binary: registers the
+//! persistent verbose flag and the scan, expand, boot-clean, kexec-stage, and
+//! loopback-gen subcommands, and prints top-level help when invoked bare.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

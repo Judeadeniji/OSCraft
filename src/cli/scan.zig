@@ -1,5 +1,9 @@
 //! OSCraft — CLI Scan Command Module
 //!
+//! Implements `oscraft scan`: enumerates physical block devices from
+//! `/sys/block` (or a single --disk target), probes topology via sysfs with an
+//! `sfdisk -d` fallback, and reports partitions plus unallocated gaps.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

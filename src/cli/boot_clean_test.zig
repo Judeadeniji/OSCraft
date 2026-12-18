@@ -1,5 +1,8 @@
 //! OSCraft — CLI Boot Clean Command Tests
 //!
+//! Checks flag/command registration and verifies runOrphanCleanup records the
+//! exact `rm -rf` invocations during dry-run execution.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

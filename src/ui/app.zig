@@ -1,5 +1,9 @@
 //! OSCraft — Web UI Host & Entry Orchestrator
 //!
+//! `nanoui` GUI entry orchestrator. Refreshes AppState from live disks, creates
+//! the nanoui app, binds StorageService and KernelService IPC namespaces, and
+//! opens the main window serving the embedded frontend assets.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT

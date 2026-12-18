@@ -1,5 +1,9 @@
 //! OSCraft — System Safety & Partition Guardrails
 //!
+//! Safety guardrails for destructive operations: classifies `/proc/mounts`
+//! entries to block root, boot, ESP, and swap targets, and plans GPT header
+//! backups with timestamped filenames and `dd` argument vectors.
+//!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT
