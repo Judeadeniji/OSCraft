@@ -3,7 +3,7 @@
 > **A high-performance, native Linux system utility for live partition management, zero-reboot OS switching via `kexec`, and USB-less live booting.**
 
 * **Author:** [Oluwaferanmi Adeniji](https://github.com/Judeadeniji)
-* **Date:** November 2026
+* **Date:** November 2026 (refreshed December 2026)
 * **License:** MIT
 
 ---
@@ -12,50 +12,58 @@
 
 Traditional Linux disk and OS management utilities (GParted, fdisk, Ventoy) often require full system reboots, external USB installation media, or complex command-line sequences when dealing with multi-boot environments, leftover OS partitions, corrupted bootloader entries, or orphaned EFI binaries.
 
-**OSCraft** solves this by unifying three low-level Linux kernel capabilities into a modern, native application:
+**OSCraft** unifies three low-level Linux kernel capabilities into a native application built with **Zig 0.17**, **zli** (CLI), and **nanoui** (embedded webview GUI):
 
-1. **Live Dynamic Storage Engine:** Safe partition deletion, sector gap discovery, partition creation, and live filesystem expansion (e.g. Btrfs pooling via `btrfs device add`, ext4/xfs live growth) without rebooting.
-2. **UEFI & Bootloader Sanitizer:** Reading and modifying NVRAM boot entries (`efibootmgr`), cleaning ghost EFI directories on ESP (`/boot/efi/EFI/`), and synchronizing bootloader configurations.
-3. **Zero-Reboot OS Switching (`kexec`) & USB-less ISO Booter:** Booting new OS environments and live ISOs directly from disk without external USB flash drives, and jumping straight into the new kernel in 2–3 seconds by bypassing hardware BIOS/POST.
+1. **Live Dynamic Storage Engine:** Partition topology and unallocated-gap discovery, 1 MiB-aligned allocation planning, and live filesystem expansion (e.g. Btrfs pooling via `btrfs device add`) without rebooting.
+2. **UEFI & Bootloader Sanitizer:** Parsing NVRAM boot entries (`efibootmgr`), scanning ESP directories (`/boot/efi/EFI/`), detecting orphaned boot directories, and safety-checked cleanup.
+3. **Zero-Reboot OS Switching (`kexec`) & USB-less ISO Booter:** Staging a kernel/initrd and jumping directly into it with `kexec`, inspecting ISO9660 headers to resolve distro-specific kernel/initrd paths, and generating GRUB loopback entries for persistent disk-based ISO booting.
 
 ---
 
 ## 2. High-Level Architecture
 
-OSCraft adopts a **privilege-separated architecture** to ensure security and prevent GUI processes from running as root:
+OSCraft ships as two native binaries backed by a shared Zig module (`OSCraft`, rooted at `src/root.zig`):
+
+* **`OSCraft` (CLI):** `zli`-based command tree with dry-run-by-default operations.
+* **`oscraft-gui` (GUI):** `nanoui` desktop host that embeds the Vite-built frontend bundle and exposes typed IPC services.
 
 ```mermaid
 flowchart TD
-    subgraph UI ["User Space (Unprivileged)"]
-        GUI["OSCraft GUI (Zig + nanoui)"]
-        CLI["OSCraft CLI"]
+    subgraph Frontends ["Frontends"]
+        CLI["oscraft CLI (Zig + zli)\nsrc/main.zig"]
+        GUI["oscraft-gui (Zig + nanoui)\nsrc/gui_main.zig"]
+        WEB["Embedded React UI\nTanStack Router + Tailwind v4 + shadcn/ui"]
     end
 
-    subgraph IPC ["Secure IPC Layer"]
-        SOCK["UNIX Domain Socket / Polkit (`/run/oscraft.sock`)"]
+    subgraph Core ["Core Module (src/root.zig)"]
+        STORAGE["storage/*\nTopology, probe, sfdisk, btrfs, expand"]
+        BOOT["boot/*\nefi, probe, kexec, iso, loopback"]
+        SYSTEM["system/*\nSystemExecutor (dry-run/live)\nSafety guardrails"]
+        UIMOD["ui/*\nApp orchestrator, assets, DTOs, IPC services"]
     end
 
-    subgraph Daemon ["Privileged Daemon (`oscraftd` - Root)"]
-        SE["Storage Engine\n(libparted / sfdisk / partprobe / btrfs)"]
-        BE["Bootloader & EFI Engine\n(efivars / efibootmgr / grub-mkconfig)"]
-        KE["kexec & ISO Engine\n(kexec-tools / loopback / ISO parser)"]
+    subgraph Host ["Linux Host Interfaces"]
+        SYSFS["/sys/block & /sys/firmware/efi"]
+        DISKTOOLS["sfdisk / sgdisk / partprobe / btrfs"]
+        BOOTTOOLS["efibootmgr / kexec"]
+        KERNEL["Kernel partition table, filesystems, kexec_file_load"]
     end
 
-    subgraph Kernel ["Linux Kernel & Hardware"]
-        KPT["Kernel Partition Table"]
-        FS["Live Filesystems (Btrfs, ext4, XFS)"]
-        NVRAM["UEFI NVRAM (/sys/firmware/efi/efivars)"]
-        KEXEC["kexec_file_load (Live Kernel Switch)"]
-    end
-
-    GUI --> SOCK
-    CLI --> SOCK
-    SOCK --> Daemon
-    SE --> KPT
-    SE --> FS
-    BE --> NVRAM
-    KE --> KEXEC
+    CLI --> STORAGE
+    CLI --> BOOT
+    CLI --> SYSTEM
+    GUI --> UIMOD
+    UIMOD --> STORAGE
+    UIMOD --> SYSTEM
+    WEB <-->|"nanoui IPC\nstorage / kernel namespaces"| UIMOD
+    STORAGE --> SYSFS
+    STORAGE --> DISKTOOLS
+    BOOT --> BOOTTOOLS
+    SYSTEM --> DISKTOOLS
+    SYSTEM --> KERNEL
 ```
+
+> **Current privilege model:** The CLI and GUI run with the privileges of the invoking process; destructive operations are gated by default `--dry-run` flags and `SystemExecutor` separation. A privileged daemon (`oscraftd`), Unix-domain socket IPC, and Polkit elevation are **planned** (see §6) and are not yet implemented.
 
 ---
 
@@ -65,106 +73,117 @@ flowchart TD
 
 * **Goal:** Modify, remove, and expand partitions on a live system with **zero downtime and no reboots**.
 * **Capabilities:**
-  * **Topological Disk Analysis:** Inspect raw block devices, physical sector boundaries, and calculate unallocated gaps down to the byte.
-  * **1 MiB Sector Alignment:** Enforce strict sector alignment (multiples of 2048 for 512-byte logical sectors) to ensure optimal SSD/NVMe wear leveling and throughput.
-  * **Process Blocker Detection:** Query `sysfs` and `/proc` to inspect open file handles and mount points (`fuser`/`lsof`) before unmounting.
-  * **Live Kernel Table Reloading:** Dispatch `partprobe` or `partx -u` after partition table mutations to guarantee block device nodes match current disk state without rebooting.
-  * **Btrfs Live Expansion:** Detect Btrfs multi-device capability. When adjacent partition expansion is geometrically blocked by sector layout, transparently allocate a new partition in unallocated space and run `btrfs device add` to expand `/` live.
-  * **Standard Online Resizing:** Online expansion for ext4 (`resize2fs`) and XFS (`xfs_growfs`) when free space is contiguous to the right.
+  * **Topological Disk Analysis (`src/storage/disk.zig`):** Sorts partitions by physical start sector and calculates unallocated gaps down to the byte, respecting the first usable LBA and backup GPT header.
+  * **1 MiB Sector Alignment:** Enforces multiples of 2048 sectors (for 512-byte logical sectors) when planning partitions.
+  * **Disk Probing (`src/storage/probe.zig`):** Reads `/sys/block` directly (no root required) via `probeFromSysfs` / `probeAllDisks`, filtering out loopback, ram, zram, device-mapper, and optical devices.
+  * **sfdisk Dump Parsing (`src/storage/sfdisk.zig`):** Parses `sfdisk -d` output as a fallback when sysfs probing is unavailable.
+  * **Btrfs Live Expansion (`src/storage/expand.zig`, `src/storage/btrfs.zig`):** Plans allocation in the largest unallocated gap (minimum 1 GiB), formats `sgdisk` create arguments and `btrfs device add -f` arguments, and supports human-readable size parsing. The `expand` command orchestrates `sgdisk` → `partprobe` → `btrfs device add` through `SystemExecutor` in live mode, and prints the command sequence in dry-run mode (default).
+  * **Safety & Backup Planning (`src/system/safety.zig`):** Parses `/proc/mounts` and guards protected mountpoints (`/`, `/boot`, `/boot/efi`, `/efi`, swap). Includes a deterministic GPT backup filename and `dd` backup argument builder (`if=<disk> of=<backup> bs=512 count=34`).
+  * **Current scope note:** `safety.assertNotProtected` and the GPT backup plan are available library components but are not yet wired into every mutation path; traditional ext4/XFS online resize helpers are not yet implemented.
 
 ### 3.2. Pillar II: UEFI & Bootloader Sanitizer
 
 * **Goal:** Eradicate ghost boot options and sync bootloader menus.
 * **Capabilities:**
-  * **NVRAM Entry Management:** Read `/sys/firmware/efi/efivars` to enumerate all `Boot####` entries, boot order, and active boot entries.
-  * **ESP Orphan Scanner:** Cross-reference directories inside `/boot/efi/EFI/` against active NVRAM pointers. Detect abandoned distributions and offer 1-click cleanups.
-  * **Automated Bootloader Regeneration:** Detect installed bootloader (GRUB 2, systemd-boot, Limine, rEFInd) and regenerate runtime configurations without manual terminal commands.
+  * **NVRAM Entry Management (`src/boot/efi.zig`):** Parses `efibootmgr` output into `BootManager` entries, boot order, timeout, and current boot entry. Builds safe `efibootmgr -b <XXXX> -B` delete arguments and refuses to delete the current boot entry unless explicitly forced; builds `efibootmgr -o ...` reorder arguments.
+  * **ESP Orphan Scanner (`src/boot/probe.zig`):** Scans `/boot/efi/EFI/` subdirectories and filters hidden/non-directory entries. `detectOrphanEfiDirectories` cross-references directories against NVRAM titles and device paths while whitelisting `BOOT`, `Microsoft`, `systemd`, and `System Volume Information`.
+  * **Cleanup Execution (`src/cli/boot_clean.zig`):** `oscraft boot-clean` inspects NVRAM + ESP, reports orphans, and in live mode (`--dry-run=false`) dispatches `rm -rf` via `SystemExecutor`; the path builder rejects traversal and sensitive names. Dry-run mode (default) prints and records the removal commands without executing them.
+  * **Current scope note:** Automated bootloader detection/regeneration (GRUB, systemd-boot, Limine, rEFInd) is planned, not yet implemented.
 
 ### 3.3. Pillar III: USB-Less ISO Booter & `kexec` Engine
 
 * **Goal:** Boot an operating system or ISO directly from the internal drive without burning a physical USB thumb drive, and without hardware reboot delays.
 * **Two Operating Modes:**
   1. **Mode A — Instant `kexec` Live Boot (Zero Hardware Reboot):**
-     * User selects or downloads a Linux ISO.
-     * OSCraft extracts the kernel (`vmlinuz`) and initial ramdisk (`initrd`/`initramfs`) from the ISO directly into memory.
-     * Loads the kernel using `kexec -l <vmlinuz> --initrd=<initrd> --append="iso-scan/filename=/path/to.iso boot=live toram"`.
-     * Prepares filesystem unmounts and issues `kexec -e` to jump the CPU directly to the new operating system in under 3 seconds.
+     * `src/boot/kexec.zig` defines `KexecStagePlan`, validates kernel/initrd/cmdline and requires a live/RAM boot indicator (`toram`, `copytoram`, `rd.live.ram`, or `root=`), and builds `kexec -l`, `kexec -e`, and `kexec -u` arguments.
+     * `oscraft kexec-stage <kernel> <initrd>` stages the kernel with `--dry-run` defaulting to true. In live mode (`--dry-run=false`) it dispatches `kexec -l`; passing `--execute` additionally dispatches `kexec -e`.
+     * `src/boot/iso.zig` inspects ISO9660 Primary Volume Descriptor headers (offset 32768) and auto-detects distro flavors (Ubuntu/Casper, Arch, Fedora/Dracut, generic) with their kernel/initrd paths and default command lines.
+     * `src/ui/services.zig` exposes the same jump through the `kernel` IPC namespace (`executeKexec`, dry-run option).
   2. **Mode B — Persistent GRUB Loopback Entry:**
-     * Places the ISO in a dedicated storage location (e.g., `/boot/iso/`).
-     * Injects a clean `grub.d` loopback entry into the host GRUB configuration so the user can boot into that ISO anytime from their startup menu.
+     * `src/boot/loopback.zig` and `oscraft loopback-gen <iso>` generate a GRUB 2 `menuentry` using `search`, `loopback loop`, `linux (loop)/...`, and `initrd (loop)/...`, with flavor auto-detection or explicit override.
 
 ---
 
 ## 4. UI/UX Design (Powered by `nanoui`)
 
-Using **`nanoui`** in Zig ensures:
+Using **`nanoui`** in Zig with an embedded web frontend ensures:
 
-* A tiny binary (~0.7 MB footprint) that can run even in ultra-lightweight rescue environments.
-* Smooth, hardware-accelerated rendering (OpenGL on Linux) with zero CPU utilization when idle.
+* A small native binary that can run in lightweight rescue environments.
+* Hardware-accelerated webview rendering over static embedded assets.
 
-### Visual Wireframe Concept
+**Current implementation (`src/ui/`):**
 
-```
-┌────────────────────────────────────────────────────────────────────────┐
-│ OSCraft                                                [ - ] [ □ ] [ ✕ ]│
-├────────────────────────────────────────────────────────────────────────┤
-│ Target Disk: /dev/nvme0n1 (1 TB NVMe SSD)                              │
-│                                                                        │
-│ [p1: EFI][p2: System] ─────── [ FREE: 450.0 GiB ] ─────── [p3: Root /] │
-│   512 MB   64 GB                 Unallocated                  500 GB   │
-│                                                                        │
-│ Diagnostics & Actions:                                                 │
-│  [✦ 1-Click Fix]  Clean 1 orphaned UEFI boot entry found               │
-│  [⇥ Expand Pool]   Merge unallocated space into / (Btrfs)              │
-│  [⚡ Quick Boot]   Boot an ISO directly without reboot (kexec)         │
-│  [+ Install ISO]  Register ISO to GRUB menu (No USB needed)            │
-├────────────────────────────────────────────────────────────────────────┤
-│ Activity Log:                                                          │
-│  ✓ /dev/nvme0n1 scanned: 3 partitions, 1 unallocated gap found         │
-│  ✓ Root filesystem healthy, 210 GiB available                          │
-└────────────────────────────────────────────────────────────────────────┘
-```
+* `app.zig` — entry orchestrator; creates `nanoui.App`, binds services, and opens the main window.
+* `assets.zig` — embeds built frontend files (`index.html`, `assets/index.css`, `assets/index.js`, `assets/routes.js`) from `src/ui/dist/` (gitignored; built by `zig17 build ui` / `zig17 build gui`).
+* `dto.zig` — JSON-serializable `DiskDto` / `PartitionDto`, `isBootPartition` detection, and arena-backed disk serialization.
+* `services.zig` — shared `AppState` and two IPC services:
+  * `StorageService` (namespace `storage`, method `probeDisks`): refreshes sysfs probing and returns disk DTOs.
+  * `KernelService` (namespace `kernel`, method `executeKexec`): validates/dispatches `kexec -e` in dry-run or live mode.
+
+**Frontend stack (`frontend/`):**
+
+* React 19, TanStack Router (hash history for desktop embedding), Tailwind CSS v4 (CSS-first tokens in `src/index.css`), Vite 8, TypeScript.
+* shadcn/ui `new-york` primitives (Radix/base-ui based) under `frontend/src/components/ui/`, configured via `components.json`, `src/lib/utils.ts`, and `src/hooks/use-mobile.ts`.
+* The old dashboard widgets, sidebar/header shell, kexec/settings routes, and storage loader/types were removed during the reset to a starter shell; `src/routes/index.tsx` currently renders a minimal placeholder while the real disk-management UI is rebuilt.
+
+**Build steps (`build.zig`):**
+
+* `zig17 build ui` — runs `bun run build` in `frontend/` and emits assets into `src/ui/dist/`.
+* `zig17 build` / `zig17 build run` — CLI binary.
+* `zig17 build gui` — builds frontend assets and runs the native GUI binary.
+* `zig17 build test` — runs the shared module and executable test suites.
 
 ---
 
 ## 5. Security & Safety Model
 
 1. **Transaction Dry-Run Mode:**
-   * Every disk change (partition deletion, resizing, device addition) generates a detailed JSON execution plan before any destructive action takes place.
+   * Destructive CLI commands (`expand`, `boot-clean`, `kexec-stage`) default to dry-run. `SystemExecutor` records every command invocation in `history` and only executes via `std.process.run` in `.live` mode, failing on non-zero exit codes.
 2. **GPT Header Backup:**
-   * Before modifying any partition table, a binary backup of the Primary and Secondary GPT headers is written to `/var/lib/oscraft/backups/`.
+   * `safety.GptBackupPlan` defines the `/var/lib/oscraft/backups/gpt_backup_<disk>_<timestamp>.bin` convention and `dd bs=512 count=34` backup arguments for primary/backup GPT headers. Wiring this into mutation flows is planned.
 3. **Protected Partition Guardrails:**
-   * Active root `/`, `/boot`, `/boot/efi`, and swap partitions are locked against accidental deletion. A multi-step confirmation and typed token check are enforced for sensitive operations.
-4. **Non-Root UI:**
-   * The UI runs under the user's unprivileged session. It communicates with `oscraftd` or requests elevation via Polkit (`pkexec`) only when executing approved transactions.
+   * `safety.assertNotProtected` blocks targeting root, `/boot`, ESP, or swap devices based on `/proc/mounts`. Orphan cleanup rejects path traversal and protected EFI directories (`BOOT`, `Microsoft`), and NVRAM deletion refuses the current boot entry by default.
+4. **Privilege Boundary (Planned):**
+   * Long-term design keeps the UI unprivileged and delegates mutations to a privileged `oscraftd` over a Unix socket or via Polkit (`pkexec`). Today both binaries operate in-process with ambient privileges, so live operations must be invoked explicitly by an authorized user.
 
 ---
 
 ## 6. Implementation Roadmap
 
-### Phase 1: Storage Scanner & Live Partition Engine
+### Phase 1: Storage Scanner & Live Partition Engine — Core Complete
 
-- [x] Build disk topology and unallocated gap detector in Zig (`src/storage/disk.zig`).
-* [x] Implement sector alignment calculator (1 MiB alignment).
-* [x] Build behavioral and topological test suite (`src/storage/disk_test.zig`).
-* [x] Implement live Btrfs pooling (`btrfs device add` integration).
-* [x] Implement automated `partprobe` live kernel table reload.
+- [x] Disk topology and unallocated gap detector (`src/storage/disk.zig`).
+- [x] 1 MiB sector alignment and partition allocation planning.
+- [x] Behavioral and topological test suite (`src/storage/disk_test.zig`, `expand_test.zig`, `probe_test.zig`).
+- [x] Sysfs disk prober and `sfdisk -d` parser (`src/storage/probe.zig`, `src/storage/sfdisk.zig`).
+- [x] Live Btrfs pooling command generation and `expand` command execution path.
+- [x] Automated `partprobe` kernel table reload.
+- [ ] Online ext4/XFS resize support and process/handle blocker detection.
+- [ ] Wire GPT backup and protected-partition checks into all mutation commands.
 
-### Phase 2: UEFI & Bootloader Sanitation
+### Phase 2: UEFI & Bootloader Sanitation — Core Complete
 
-- [x] Implement `/sys/firmware/efi/efivars` reader and entry parser (`src/boot/efi.zig`).
-* [x] Build orphan EFI directory scanner (`/boot/efi/EFI/*`).
-* [x] Implement safe entry removal and automated bootloader synchronization (`update-grub`).
+- [x] `efibootmgr` output parser and NVRAM boot manager model (`src/boot/efi.zig`).
+- [x] Orphan EFI directory scanner (`src/boot/probe.zig`, `/boot/efi/EFI/*`).
+- [x] Safe entry deletion/reorder argument builders and orphan cleanup with dry-run/live dispatch.
+- [ ] Automated bootloader detection and regeneration (`update-grub`, systemd-boot, Limine, rEFInd).
 
-### Phase 3: USB-Less ISO & `kexec` Engine
+### Phase 3: USB-Less ISO & `kexec` Engine — Core Complete
 
-- [x] Implement ISO inspection tool (parse ISO headers to find `/casper/vmlinuz`, `/arch/boot/`, etc.).
-* [x] Add GRUB loopback injection script generator.
-* [x] Add `kexec` staging and execution engine for instant live boot.
+- [x] ISO9660 header inspection and distro flavor detection (`src/boot/iso.zig`).
+- [x] GRUB loopback stanza generator and `loopback-gen` command (`src/boot/loopback.zig`).
+- [x] `kexec` staging/validation and dry-run/live execution (`src/boot/kexec.zig`, `src/cli/kexec_stage.zig`).
+- [ ] ISO extraction of kernel/initrd into memory and integrated one-command ISO → kexec flow.
 
-### Phase 4: `nanoui` Native Frontend
+### Phase 4: `nanoui` Native Frontend — Shell & Primitives In Place
 
-- [x] Design the interactive visual partition bar component (`src/ui/partition_bar.zig`).
-* [x] Build the Action Confirmation modal with dry-run diff preview (`src/ui/modal.zig`).
-* [x] Implement Diagnostics & Action Panel (`src/ui/action_panel.zig`).
-* [x] Wire live disk prober into full desktop app (`src/ui/app.zig`, `src/gui_main.zig`).
+- [x] Split webview host into orchestrator, embedded assets, DTO mapping, and IPC services (`src/ui/`).
+- [x] `storage.probeDisks` and `kernel.executeKexec` IPC namespaces with unit tests.
+- [x] Modern frontend toolchain (React 19, TanStack Router, Tailwind CSS v4, Vite) and shadcn/ui primitive library.
+- [x] Native GUI binary (`oscraft-gui`) embedding built assets via `nanoui`.
+- [ ] Rebuild disk management views (partition topology bar, action panel, confirmation modal with dry-run diff, kexec/ISO workflows) on top of the starter shell.
+
+### Phase 5: Privilege Separation & Packaging — Planned
+
+- [ ] `oscraftd` privileged daemon with Unix-domain socket IPC and Polkit authorization.
+- [ ] Installer/packaging, man pages, and end-to-end hardware integration tests.
