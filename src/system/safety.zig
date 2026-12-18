@@ -9,12 +9,27 @@
 //! License: MIT
 
 const std = @import("std");
+const disk = @import("../storage/disk.zig");
 
 pub const ProtectedKind = enum {
     root,
     boot,
     esp,
     swap,
+
+    const mount_map = std.StaticStringMap(ProtectedKind).initComptime(.{
+        .{ "/", .root },
+        .{ "/boot", .boot },
+        .{ "/boot/efi", .esp },
+        .{ "/efi", .esp },
+        .{ "[SWAP]", .swap },
+    });
+
+    pub fn classify(entry: MountEntry) ?ProtectedKind {
+        if (mount_map.get(entry.mount_point)) |kind| return kind;
+        if (disk.FilesystemType.fromString(entry.fs_type) == .swap) return .swap;
+        return null;
+    }
 };
 
 pub const MountEntry = struct {
@@ -34,23 +49,14 @@ pub const SafetyError = error{
 /// Returns a specific SafetyError if the device is mounted as a protected path.
 pub fn assertNotProtected(mounts: []const MountEntry, target_device: []const u8) SafetyError!void {
     for (mounts) |entry| {
-        if (std.mem.eql(u8, entry.device, target_device)) {
-            if (std.mem.eql(u8, entry.mount_point, "/")) {
-                return error.ProtectedRootPartition;
-            }
-            if (std.mem.eql(u8, entry.mount_point, "/boot")) {
-                return error.ProtectedBootPartition;
-            }
-            if (std.mem.eql(u8, entry.mount_point, "/boot/efi") or
-                std.mem.eql(u8, entry.mount_point, "/efi"))
-            {
-                return error.ProtectedEspPartition;
-            }
-            if (std.mem.eql(u8, entry.fs_type, "swap") or
-                std.mem.eql(u8, entry.mount_point, "[SWAP]"))
-            {
-                return error.ProtectedSwapDevice;
-            }
+        if (!std.mem.eql(u8, entry.device, target_device)) continue;
+        if (ProtectedKind.classify(entry)) |kind| {
+            return switch (kind) {
+                .root => error.ProtectedRootPartition,
+                .boot => error.ProtectedBootPartition,
+                .esp => error.ProtectedEspPartition,
+                .swap => error.ProtectedSwapDevice,
+            };
         }
     }
 }
