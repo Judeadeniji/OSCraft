@@ -11,6 +11,25 @@
 const std = @import("std");
 const disk = @import("../storage/disk.zig");
 
+/// Boot-related mountpoints recognized by the UI.
+pub const BootMountKind = enum {
+    boot,
+    boot_efi,
+    efi,
+    live,
+
+    const map = std.StaticStringMap(BootMountKind).initComptime(.{
+        .{ "/boot", .boot },
+        .{ "/boot/efi", .boot_efi },
+        .{ "/efi", .efi },
+        .{ "/run/live", .live },
+    });
+
+    pub fn fromMountPoint(mp: []const u8) ?BootMountKind {
+        return map.get(mp);
+    }
+};
+
 /// JSON-serializable partition representation for the webview frontend.
 pub const PartitionDto = struct {
     name: []const u8,
@@ -26,31 +45,28 @@ pub const DiskDto = struct {
     path: []const u8,
     model: []const u8,
     sizeBytes: u64,
-    tableType: []const u8,
+    tableType: disk.PartitionTableType,
     partitions: []const PartitionDto,
 };
 
 /// Returns true if a partition appears to be an EFI, boot, or live-boot partition.
 pub fn isBootPartition(p: disk.Partition) bool {
     if (p.mountpoint) |mp| {
-        if (std.mem.eql(u8, mp, "/boot") or
-            std.mem.eql(u8, mp, "/boot/efi") or
-            std.mem.eql(u8, mp, "/efi") or
-            std.mem.eql(u8, mp, "/run/live"))
-        {
-            return true;
-        }
+        if (BootMountKind.fromMountPoint(mp) != null) return true;
     }
     if (p.fstype) |fs| {
-        if (std.mem.eql(u8, fs, "vfat") or std.mem.eql(u8, fs, "fat32")) {
-            if (p.label) |lbl| {
-                if (std.mem.indexOf(u8, lbl, "EFI") != null or
-                    std.mem.indexOf(u8, lbl, "BOOT") != null or
-                    std.mem.indexOf(u8, lbl, "boot") != null)
-                {
-                    return true;
+        switch (disk.FilesystemType.fromString(fs)) {
+            .vfat, .fat32 => {
+                if (p.label) |lbl| {
+                    if (std.mem.indexOf(u8, lbl, "EFI") != null or
+                        std.mem.indexOf(u8, lbl, "BOOT") != null or
+                        std.mem.indexOf(u8, lbl, "boot") != null)
+                    {
+                        return true;
+                    }
                 }
-            }
+            },
+            else => {},
         }
     }
     return false;
@@ -75,7 +91,7 @@ pub fn disksToDto(arena: std.mem.Allocator, disks_list: []const disk.Disk) ![]Di
             .path = d.node,
             .model = d.model,
             .sizeBytes = d.size_bytes,
-            .tableType = "GPT",
+            .tableType = d.table_type,
             .partitions = parts,
         };
     }

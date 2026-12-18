@@ -96,7 +96,7 @@ test "app: toDto serialization for webview" {
     try std.testing.expectEqual(@as(usize, 1), dtos.len);
     try std.testing.expectEqualStrings("/dev/sda", dtos[0].path);
     try std.testing.expectEqualStrings("Test Drive", dtos[0].model);
-    try std.testing.expectEqualStrings("GPT", dtos[0].tableType);
+    try std.testing.expectEqual(disk.PartitionTableType.GPT, dtos[0].tableType);
 }
 
 test "app: isBootPartition detection and IPC service names" {
