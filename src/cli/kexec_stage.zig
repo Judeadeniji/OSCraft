@@ -7,11 +7,12 @@
 const std = @import("std");
 const zli = @import("zli");
 const kexec = @import("../boot/kexec.zig");
+const exec = @import("../system/exec.zig");
 
 pub fn register(init_options: zli.InitOptions) !*zli.Command {
     const cmd = try zli.Command.init(init_options, .{
         .name = "kexec-stage",
-        .description = "Plan instant zero-reboot OS jump using kexec without hardware reboot",
+        .description = "Stage and optionally execute an instant zero-reboot OS jump using kexec",
     }, execute);
 
     try cmd.addPositionalArg(.{
@@ -34,6 +35,22 @@ pub fn register(init_options: zli.InitOptions) !*zli.Command {
         .default_value = .{ .String = "toram quiet splash" },
     });
 
+    try cmd.addFlag(.{
+        .name = "dry-run",
+        .shortcut = "n",
+        .description = "Simulate kexec commands without loading or booting a kernel",
+        .type = .Bool,
+        .default_value = .{ .Bool = true },
+    });
+
+    try cmd.addFlag(.{
+        .name = "execute",
+        .shortcut = "e",
+        .description = "Immediately execute kexec -e after staging the kernel",
+        .type = .Bool,
+        .default_value = .{ .Bool = false },
+    });
+
     return cmd;
 }
 
@@ -41,6 +58,8 @@ pub fn execute(ctx: zli.CommandContext) !void {
     const kernel = ctx.getArg("kernel") orelse return error.MissingKernelArgument;
     const initrd = ctx.getArg("initrd") orelse return error.MissingInitrdArgument;
     const cmdline = ctx.flag("cmdline", []const u8);
+    const dry_run = ctx.flag("dry-run", bool);
+    const execute_jump = ctx.flag("execute", bool);
 
     const plan = kexec.KexecStagePlan{
         .kernel_path = kernel,
@@ -48,22 +67,58 @@ pub fn execute(ctx: zli.CommandContext) !void {
         .cmdline = cmdline,
     };
 
+    const mode: exec.ExecutionMode = if (dry_run) .dry_run else .live;
+    var executor = exec.SystemExecutor.init(ctx.allocator, ctx.io, mode);
+    defer executor.deinit();
+
+    try runKexecStage(ctx.allocator, &executor, plan, execute_jump, ctx.writer);
+}
+
+/// Validates `plan` and dispatches `kexec -l` (and `kexec -e` when `execute_jump` is true).
+pub fn runKexecStage(
+    allocator: std.mem.Allocator,
+    executor: *exec.SystemExecutor,
+    plan: kexec.KexecStagePlan,
+    execute_jump: bool,
+    writer: *std.Io.Writer,
+) !void {
     try plan.validate();
 
-    const load_args = try plan.buildLoadArgs(ctx.allocator);
+    const load_args = try plan.buildLoadArgs(allocator);
     defer {
-        ctx.allocator.free(load_args[3]);
-        ctx.allocator.free(load_args[4]);
-        ctx.allocator.free(load_args);
+        allocator.free(load_args[3]);
+        allocator.free(load_args[4]);
+        allocator.free(load_args);
     }
 
-    try ctx.writer.print("Staging Plan for Zero-Reboot kexec:\n", .{});
-    try ctx.writer.print("1. Load command: ", .{});
-    for (load_args, 0..) |arg, i| {
-        if (i > 0) try ctx.writer.print(" ", .{});
-        try ctx.writer.print("{s}", .{arg});
-    }
-    try ctx.writer.print("\n", .{});
+    if (executor.mode == .dry_run) {
+        try writer.print("Staging Plan for Zero-Reboot kexec (DRY-RUN):\n", .{});
+        try writer.print("  1. Load command: ", .{});
+        for (load_args, 0..) |arg, i| {
+            if (i > 0) try writer.print(" ", .{});
+            try writer.print("{s}", .{arg});
+        }
+        try writer.print("\n", .{});
+        try executor.dispatch(load_args);
 
-    try ctx.writer.print("2. Execute jump: kexec -e\n", .{});
+        if (execute_jump) {
+            try writer.print("  2. Execute jump: kexec -e\n", .{});
+            try executor.executeKexecJump();
+        } else {
+            try writer.print("  2. Next step:    kexec -e (pass --execute to jump immediately)\n", .{});
+        }
+        try writer.print("\nTo apply live, re-run with --dry-run=false\n", .{});
+        return;
+    }
+
+    try writer.print("Staging kernel {s} via kexec -l...\n", .{plan.kernel_path});
+    try executor.dispatch(load_args);
+    try writer.print("Kernel staged successfully.\n", .{});
+
+    if (execute_jump) {
+        try writer.print("Executing zero-reboot jump (kexec -e)...\n", .{});
+        try executor.executeKexecJump();
+    } else {
+        try writer.print("Ready. Run `kexec -e` (or re-run with --execute) to switch kernels.\n", .{});
+    }
 }
