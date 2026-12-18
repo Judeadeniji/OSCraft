@@ -8,6 +8,7 @@ const std = @import("std");
 const disk_mod = @import("storage/disk.zig");
 const btrfs_mod = @import("storage/btrfs.zig");
 const storage_probe_mod = @import("storage/probe.zig");
+const storage_sfdisk_mod = @import("storage/sfdisk.zig");
 const storage_expand_mod = @import("storage/expand.zig");
 const efi_mod = @import("boot/efi.zig");
 const kexec_mod = @import("boot/kexec.zig");
@@ -44,6 +45,7 @@ pub const storage = struct {
     pub const disk = disk_mod;
     pub const btrfs = btrfs_mod;
     pub const probe = storage_probe_mod;
+    pub const sfdisk = storage_sfdisk_mod;
     pub const expand = storage_expand_mod;
 };
 
