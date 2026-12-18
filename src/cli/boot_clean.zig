@@ -121,7 +121,47 @@ pub fn execute(ctx: zli.CommandContext) !void {
         }
 
         if (dry_run) {
+            var executor = exec.SystemExecutor.init(ctx.allocator, ctx.io, .dry_run);
+            defer executor.deinit();
+
+            try ctx.writer.print("\nSimulated Cleanup Commands:\n", .{});
+            try runOrphanCleanup(ctx.allocator, &executor, esp_path, orphans, ctx.writer);
             try ctx.writer.print("\nTo remove orphaned directories, re-run with: oscraft boot-clean --dry-run=false\n", .{});
+        } else {
+            var executor = exec.SystemExecutor.init(ctx.allocator, ctx.io, .live);
+            defer executor.deinit();
+
+            try ctx.writer.print("\nRemoving orphaned EFI directories...\n", .{});
+            try runOrphanCleanup(ctx.allocator, &executor, esp_path, orphans, ctx.writer);
+            try ctx.writer.print("\nESP cleanup complete.\n", .{});
+        }
+    }
+}
+
+/// Builds and dispatches removal commands for each orphaned EFI directory via `executor`.
+pub fn runOrphanCleanup(
+    allocator: std.mem.Allocator,
+    executor: *exec.SystemExecutor,
+    esp_path: []const u8,
+    orphans: []const []const u8,
+    writer: *std.Io.Writer,
+) !void {
+    for (orphans) |orphan| {
+        const rm_args = try efi.buildRemoveOrphanDirArgs(allocator, esp_path, orphan);
+        defer {
+            allocator.free(rm_args[2]);
+            allocator.free(rm_args);
+        }
+
+        if (executor.mode == .dry_run) {
+            try writer.print("  [DRY-RUN] rm -rf {s}\n", .{rm_args[2]});
+            try executor.dispatch(rm_args);
+        } else {
+            try writer.print("  Removing {s}...\n", .{rm_args[2]});
+            executor.dispatch(rm_args) catch |err| {
+                try writer.print("  Failed to remove {s}: {t}\n", .{ rm_args[2], err });
+                return err;
+            };
         }
     }
 }
