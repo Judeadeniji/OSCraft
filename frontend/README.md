@@ -1,23 +1,22 @@
 # frontend
 
-To install dependencies:
+Starter app built with React, TanStack Router, Tailwind CSS v4, and Vite.
+
+## Development
 
 ```bash
 bun install
+bun run dev
 ```
 
-To run:
+## Build
 
 ```bash
-bun run index.ts
+bun run build
 ```
 
-To type check:
+## Type check
 
 ```bash
-bun check
+bun run typecheck
 ```
-
-Run `bun fmt` to format the code.
-
-This project was created using `bun init` in bun v1.4.4. [Bun](https://bun.com) is a fast all-in-one JavaScript runtime.
