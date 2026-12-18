@@ -45,34 +45,44 @@ pub fn register(init_options: zli.InitOptions) !*zli.Command {
     return cmd;
 }
 
+const FlavorFlag = enum {
+    auto,
+    ubuntu,
+    arch,
+    fedora,
+    generic,
+
+    const map = std.StaticStringMap(FlavorFlag).initComptime(.{
+        .{ "auto", .auto },
+        .{ "ubuntu", .ubuntu },
+        .{ "arch", .arch },
+        .{ "fedora", .fedora },
+        .{ "generic", .generic },
+    });
+
+    fn parse(raw: []const u8) FlavorFlag {
+        var buf: [16]u8 = undefined;
+        if (raw.len > buf.len) return .generic;
+        const lower = std.ascii.lowerString(&buf, raw);
+        return map.get(lower) orelse .generic;
+    }
+};
+
 pub fn execute(ctx: zli.CommandContext) !void {
     const iso_path = ctx.getArg("iso") orelse return error.MissingIsoArgument;
     const title_flag = ctx.flag("title", []const u8);
     const flavor_flag = ctx.flag("flavor", []const u8);
 
-    var flavor = kexec.DistroFlavor.generic;
-    var kernel_path: []const u8 = "/vmlinuz";
-    var initrd_path: []const u8 = "/initrd";
-
-    if (std.mem.eql(u8, flavor_flag, "auto")) {
-        // Auto-detect distro flavor from ISO filename or header
-        flavor = iso.detectDistroFlavor(iso_path);
-        const resolved = iso.resolvePathsForFlavor(flavor);
-        kernel_path = resolved.kernel;
-        initrd_path = resolved.initrd;
-    } else if (std.ascii.eqlIgnoreCase(flavor_flag, "ubuntu")) {
-        flavor = .ubuntu_casper;
-        kernel_path = "/casper/vmlinuz";
-        initrd_path = "/casper/initrd";
-    } else if (std.ascii.eqlIgnoreCase(flavor_flag, "arch")) {
-        flavor = .arch_iso;
-        kernel_path = "/arch/boot/x86_64/vmlinuz-linux";
-        initrd_path = "/arch/boot/x86_64/initramfs-linux.img";
-    } else if (std.ascii.eqlIgnoreCase(flavor_flag, "fedora")) {
-        flavor = .fedora_dracut;
-        kernel_path = "/images/pxeboot/vmlinuz";
-        initrd_path = "/images/pxeboot/initrd.img";
-    }
+    const flavor: kexec.DistroFlavor = switch (FlavorFlag.parse(flavor_flag)) {
+        .auto => iso.detectDistroFlavor(iso_path),
+        .ubuntu => .ubuntu_casper,
+        .arch => .arch_iso,
+        .fedora => .fedora_dracut,
+        .generic => .generic,
+    };
+    const resolved = iso.resolvePathsForFlavor(flavor);
+    const kernel_path = resolved.kernel;
+    const initrd_path = resolved.initrd;
 
     const title = if (title_flag.len > 0)
         title_flag
