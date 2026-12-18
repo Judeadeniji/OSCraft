@@ -19,6 +19,9 @@ const cli_mod = @import("cli/root.zig");
 const safety_mod = @import("system/safety.zig");
 const exec_mod = @import("system/exec.zig");
 const ui_app_mod = @import("ui/app.zig");
+const ui_assets_mod = @import("ui/assets.zig");
+const ui_dto_mod = @import("ui/dto.zig");
+const ui_services_mod = @import("ui/services.zig");
 
 const disk_test = @import("storage/disk_test.zig");
 const btrfs_test = @import("storage/btrfs_test.zig");
@@ -68,6 +71,9 @@ pub const cli = struct {
 
 pub const ui = struct {
     pub const app = ui_app_mod;
+    pub const assets = ui_assets_mod;
+    pub const dto = ui_dto_mod;
+    pub const services = ui_services_mod;
 };
 
 pub fn printBanner(writer: *Io.Writer) Io.Writer.Error!void {

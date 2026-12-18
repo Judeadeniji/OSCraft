@@ -85,11 +85,44 @@ test "app: toDto serialization for webview" {
     };
 
     state.disks_list = fake_disks;
-    const dtos = try state.toDto(allocator);
-    defer allocator.free(dtos);
+
+    var arena_state = std.heap.ArenaAllocator.init(allocator);
+    defer arena_state.deinit();
+    const dtos = try state.toDto(arena_state.allocator());
 
     try std.testing.expectEqual(@as(usize, 1), dtos.len);
     try std.testing.expectEqualStrings("/dev/sda", dtos[0].path);
     try std.testing.expectEqualStrings("Test Drive", dtos[0].model);
     try std.testing.expectEqualStrings("GPT", dtos[0].tableType);
+}
+
+test "app: isBootPartition detection and IPC service names" {
+    try std.testing.expectEqualStrings("storage", app.StorageService.nanoui_name);
+    try std.testing.expectEqualStrings("kernel", app.KernelService.nanoui_name);
+
+    const efi_part = disk.Partition{
+        .name = "nvme0n1p1",
+        .node = "/dev/nvme0n1p1",
+        .part_num = 1,
+        .start_sector = 2048,
+        .size_sectors = 2097152,
+        .size_bytes = 1073741824,
+        .fstype = "vfat",
+        .label = "EFI System",
+        .mountpoint = "/boot/efi",
+    };
+    try std.testing.expect(app.isBootPartition(efi_part));
+
+    const root_part = disk.Partition{
+        .name = "nvme0n1p2",
+        .node = "/dev/nvme0n1p2",
+        .part_num = 2,
+        .start_sector = 2099200,
+        .size_sectors = 4096000,
+        .size_bytes = 2097152000,
+        .fstype = "btrfs",
+        .label = "OSCraft-Root",
+        .mountpoint = "/",
+    };
+    try std.testing.expect(!app.isBootPartition(root_part));
 }
