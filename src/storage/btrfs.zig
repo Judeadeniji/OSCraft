@@ -28,16 +28,19 @@ pub const AllocationMode = enum {
     raid10,
     unknown,
 
+    const map = std.StaticStringMap(AllocationMode).initComptime(.{
+        .{ "single", .single },
+        .{ "DUP", .dup },
+        .{ "dup", .dup },
+        .{ "RAID0", .raid0 },
+        .{ "RAID1", .raid1 },
+        .{ "RAID5", .raid5 },
+        .{ "RAID6", .raid6 },
+        .{ "RAID10", .raid10 },
+    });
+
     pub fn parse(str: []const u8) AllocationMode {
-        if (std.mem.eql(u8, str, "single")) return .single;
-        if (std.mem.eql(u8, str, "DUP")) return .dup;
-        if (std.mem.eql(u8, str, "dup")) return .dup;
-        if (std.mem.eql(u8, str, "RAID0")) return .raid0;
-        if (std.mem.eql(u8, str, "RAID1")) return .raid1;
-        if (std.mem.eql(u8, str, "RAID5")) return .raid5;
-        if (std.mem.eql(u8, str, "RAID6")) return .raid6;
-        if (std.mem.eql(u8, str, "RAID10")) return .raid10;
-        return .unknown;
+        return map.get(str) orelse .unknown;
     }
 };
 
@@ -123,6 +126,41 @@ pub fn buildDeviceRemoveArgs(
     });
 }
 
+pub const SizeUnit = enum {
+    B,
+    KiB,
+    MiB,
+    GiB,
+    TiB,
+
+    const map = std.StaticStringMap(SizeUnit).initComptime(.{
+        .{ "", .B },
+        .{ "B", .B },
+        .{ "K", .KiB },
+        .{ "KiB", .KiB },
+        .{ "M", .MiB },
+        .{ "MiB", .MiB },
+        .{ "G", .GiB },
+        .{ "GiB", .GiB },
+        .{ "T", .TiB },
+        .{ "TiB", .TiB },
+    });
+
+    pub fn parse(unit_str: []const u8) ?SizeUnit {
+        return map.get(unit_str);
+    }
+
+    pub fn multiplier(self: SizeUnit) f64 {
+        return switch (self) {
+            .B => 1.0,
+            .KiB => 1024.0,
+            .MiB => 1024.0 * 1024.0,
+            .GiB => 1024.0 * 1024.0 * 1024.0,
+            .TiB => 1024.0 * 1024.0 * 1024.0 * 1024.0,
+        };
+    }
+};
+
 /// Helper to parse human-readable sizes (e.g., "117.81GiB", "80.25MiB", "16.00KiB", "0.00B") into bytes.
 pub fn parseHumanSize(str: []const u8) ?u64 {
     const trimmed = std.mem.trim(u8, str, " \t\r\n");
@@ -135,21 +173,7 @@ pub fn parseHumanSize(str: []const u8) ?u64 {
     const unit_str = trimmed[num_len..];
 
     const val = std.fmt.parseFloat(f64, num_str) catch return null;
+    const unit = SizeUnit.parse(unit_str) orelse return null;
 
-    var multiplier: f64 = 1.0;
-    if (std.mem.eql(u8, unit_str, "B") or unit_str.len == 0) {
-        multiplier = 1.0;
-    } else if (std.mem.eql(u8, unit_str, "KiB") or std.mem.eql(u8, unit_str, "K")) {
-        multiplier = 1024.0;
-    } else if (std.mem.eql(u8, unit_str, "MiB") or std.mem.eql(u8, unit_str, "M")) {
-        multiplier = 1024.0 * 1024.0;
-    } else if (std.mem.eql(u8, unit_str, "GiB") or std.mem.eql(u8, unit_str, "G")) {
-        multiplier = 1024.0 * 1024.0 * 1024.0;
-    } else if (std.mem.eql(u8, unit_str, "TiB") or std.mem.eql(u8, unit_str, "T")) {
-        multiplier = 1024.0 * 1024.0 * 1024.0 * 1024.0;
-    } else {
-        return null;
-    }
-
-    return @as(u64, @intFromFloat(val * multiplier));
+    return @as(u64, @intFromFloat(val * unit.multiplier()));
 }

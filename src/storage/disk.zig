@@ -10,6 +10,33 @@
 
 const std = @import("std");
 
+pub const PartitionTableType = enum {
+    GPT,
+    MBR,
+    RAW,
+};
+
+pub const FilesystemType = enum {
+    btrfs,
+    ext4,
+    vfat,
+    fat32,
+    swap,
+    unknown,
+
+    const map = std.StaticStringMap(FilesystemType).initComptime(.{
+        .{ "btrfs", .btrfs },
+        .{ "ext4", .ext4 },
+        .{ "vfat", .vfat },
+        .{ "fat32", .fat32 },
+        .{ "swap", .swap },
+    });
+
+    pub fn fromString(s: []const u8) FilesystemType {
+        return map.get(s) orelse .unknown;
+    }
+};
+
 pub const SectorSize = 512;
 pub const Alignment1MiB = (1024 * 1024) / SectorSize; // 2048 sectors
 pub const GptHeaderSectors = 34; // 1 sector MBR/header + 32 partition entry sectors + 1 GPT header
@@ -63,6 +90,7 @@ pub const Disk = struct {
     model: []const u8,
     size_sectors: u64,
     size_bytes: u64,
+    table_type: PartitionTableType = .GPT,
     partitions: std.ArrayListUnmanaged(Partition),
     gaps: std.ArrayListUnmanaged(DiskGap),
 
