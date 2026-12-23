@@ -14,11 +14,25 @@
       "source": "MengTo/Skills",
       "sourceType": "github"
     },
+    "better-layout": {
+      "commit": "2c72762dbc0c87b787ee4ec3e8c9de2579e57c5a",
+      "computedHash": "2bcdf0641323b0660b1e2b0691b764ae5e8cd98f44c6ccfa05fa1d21e48bdff4",
+      "skillPath": "skills/better-layout/SKILL.md",
+      "source": "jakubkrehel/skills",
+      "sourceType": "github"
+    },
     "brand-identity": {
       "commit": "4639362602153ddeed49b593dd7f286bfa9627c2",
       "computedHash": "aae1d0851d4e93da132fab945b818082befcb01779b0458b28f649fd4c17c3ce",
       "skillPath": "skills/brand-identity/SKILL.md",
       "source": "fatihaydost/brand-identity-skill",
+      "sourceType": "github"
+    },
+    "ui-ux-pro-max": {
+      "commit": "da1055ec70df4e4945eb4250e13aeacc01411ae7",
+      "computedHash": "4e96bfa8a5bf13cc1899ac9b9bbfb949d0144cec1ff7ab466b8b90f31587ad41",
+      "skillPath": ".claude/skills/ui-ux-pro-max/SKILL.md",
+      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
       "sourceType": "github"
     }
   },

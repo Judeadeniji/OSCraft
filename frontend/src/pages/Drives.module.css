@@ -1,0 +1,604 @@
+.workspace {
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.leftColumn,
+.rightColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+}
+
+.leftColumn .panel {
+  gap: 10px;
+  padding: 12px;
+}
+
+.panelHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+}
+
+.panelHead > div {
+  min-width: 0;
+}
+
+.panelHead h2,
+.detailIdentity h2 {
+  font-size: var(--text-base);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+
+.panelMeta {
+  margin-top: 2px;
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.driveList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.driveItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 42px;
+  padding-block: 6px;
+  padding-inline: 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard);
+}
+
+.driveItem:hover {
+  background: var(--surface-muted);
+}
+
+.driveItemActive {
+  background: var(--surface-muted);
+  border-color: var(--border);
+}
+
+.driveIcon {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+}
+
+.driveItemActive .driveIcon {
+  color: var(--accent);
+}
+
+.driveCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+  flex: 1;
+}
+
+.driveName {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--foreground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.driveMeta {
+  font-size: var(--text-xs);
+  line-height: 1.35;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.listFoot {
+  margin-top: 2px;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--border-subtle);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.primaryOperation {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.primaryOperation p {
+  font-size: var(--text-xs);
+  line-height: 1.45;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.fullButton {
+  width: 100%;
+}
+
+.operationList {
+  display: flex;
+  flex-direction: column;
+  border-block-start: 1px solid var(--border-subtle);
+}
+
+.operationRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding-block: 6px;
+}
+
+.operationRow + .operationRow {
+  border-block-start: 1px solid var(--border-subtle);
+}
+
+.operationCopy {
+  min-width: 0;
+}
+
+.operationCopy p {
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+
+.operationCopy span {
+  display: block;
+  margin-top: 1px;
+  font-size: var(--text-xs);
+  line-height: 1.35;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.operationRow button {
+  flex: 0 0 auto;
+}
+
+.operationResult {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.operationResult svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: var(--success);
+}
+
+.detailHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 20px;
+  flex-wrap: wrap;
+}
+
+.detailIdentity {
+  min-width: 0;
+}
+
+.detailMeta {
+  margin-top: 2px;
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.health {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.healthDot {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--success);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding-block: 8px;
+  border-block: 1px solid var(--border-subtle);
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  padding-inline: 4px;
+}
+
+.stat + .stat {
+  padding-inline-start: 12px;
+  border-inline-start: 1px solid var(--border-subtle);
+}
+
+.stat dt {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.stat dd {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  font-variant-numeric: tabular-nums;
+  color: var(--foreground);
+}
+
+.statAside {
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--text-muted);
+}
+
+.sectionHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.sectionHead h3 {
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.sectionHead span {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.partitionTable {
+  min-width: 0;
+}
+
+.partitionColumns {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1.25fr) minmax(100px, 0.9fr) minmax(100px, 130px) 64px;
+  align-items: center;
+  gap: 10px;
+}
+
+.tableHead {
+  padding-block: 0 5px;
+  padding-inline: 6px;
+  border-block-end: 1px solid var(--border-subtle);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.partitionList {
+  display: flex;
+  flex-direction: column;
+  margin-inline: -6px;
+}
+
+.partitionRow {
+  min-height: 38px;
+  padding-block: 4px;
+  padding-inline: 6px;
+  border-radius: 5px;
+}
+
+.partitionGap {
+  background: var(--surface-muted);
+}
+
+.colIndex {
+  text-align: start;
+}
+
+.partIndex {
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.colSize {
+  text-align: end;
+}
+
+.partName,
+.partFs {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+}
+
+.partTitle {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+
+.partRole,
+.partMount {
+  font-size: var(--text-xs);
+  line-height: 1.35;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.partFsType {
+  font-size: var(--text-sm);
+  line-height: 1.35;
+  color: var(--text-secondary);
+}
+
+.partUsage {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.usageTrack {
+  flex: 1;
+  height: 4px;
+  min-width: 24px;
+  border-radius: 2px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.usageFill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.usageValue {
+  flex: 0 0 auto;
+  width: 27px;
+  text-align: end;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.freeState,
+.partFree {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.partSize {
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hardware {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px 14px;
+  margin: 0;
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--border-subtle);
+}
+
+.hardware > div {
+  min-width: 0;
+}
+
+.hardware dt {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.hardware dd {
+  margin: 2px 0 0;
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+
+.analysisGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: stretch;
+}
+
+.chartPanel {
+  gap: 8px;
+}
+
+.liveState {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.liveDot {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--success);
+}
+
+.smartList {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  margin-top: -2px;
+}
+
+.smartRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 3px;
+}
+
+.smartRow + .smartRow {
+  border-block-start: 1px solid var(--border-subtle);
+}
+
+.smartRow dt {
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.smartRow dd {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  color: var(--foreground);
+  white-space: nowrap;
+}
+
+@container (max-width: 920px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .driveList {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 680px) {
+  .driveList {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .panel {
+    padding: 14px;
+  }
+
+  .analysisGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hardware {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .partitionColumns {
+    grid-template-columns: 20px minmax(0, 1.15fr) minmax(0, 0.85fr) 60px;
+  }
+
+  .tableHead span:nth-child(4),
+  .partUsage,
+  .partFree {
+    display: none;
+  }
+}
+
+@container (max-width: 470px) {
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 8px;
+  }
+
+  .stat:nth-child(3) {
+    padding-inline-start: 4px;
+    border-inline-start: none;
+  }
+
+  .stat:nth-child(n + 3) {
+    padding-block-start: 8px;
+    border-block-start: 1px solid var(--border-subtle);
+  }
+
+  .partitionColumns {
+    grid-template-columns: 20px minmax(0, 1fr) 60px;
+  }
+
+  .tableHead span:nth-child(3),
+  .partFs {
+    display: none;
+  }
+}

@@ -1,0 +1,166 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+}
+
+.bar {
+  display: flex;
+  gap: 2px;
+  height: 34px;
+  width: 100%;
+  min-width: 0;
+  padding: 2px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 7px;
+  background: var(--surface-muted);
+}
+
+.barCompact {
+  height: 6px;
+  gap: 2px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+
+.barCompact .segment {
+  border-radius: var(--radius-pill);
+  border: none;
+  padding: 0;
+}
+
+.segment {
+  position: relative;
+  min-width: 8px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  display: flex;
+  align-items: center;
+  padding-block: 0;
+  padding-inline: 9px;
+  overflow: hidden;
+  transition: flex-grow var(--duration-standard) var(--ease-standard);
+}
+
+.barCompact .segment {
+  min-width: 3px;
+}
+
+.segmentNarrow {
+  min-width: 6px;
+  padding-inline: 0;
+}
+
+.usedFill {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  pointer-events: none;
+}
+
+.segmentLabel {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  font-size: var(--text-xs);
+  line-height: 1.2;
+  color: var(--foreground);
+}
+
+.segmentName {
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.segmentSize {
+  flex: 0 0 auto;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.boot {
+  background: color-mix(in oklab, var(--tone-amber) 13%, var(--surface));
+  border-color: color-mix(in oklab, var(--tone-amber) 30%, var(--surface));
+}
+
+.boot .usedFill {
+  background: color-mix(in oklab, var(--tone-amber) 20%, var(--surface));
+}
+
+.system {
+  background: color-mix(in oklab, var(--accent) 9%, var(--surface));
+  border-color: color-mix(in oklab, var(--accent) 24%, var(--surface));
+}
+
+.system .usedFill {
+  background: color-mix(in oklab, var(--accent) 22%, var(--surface));
+}
+
+.data {
+  background: color-mix(in oklab, var(--tone-teal) 11%, var(--surface));
+  border-color: color-mix(in oklab, var(--tone-teal) 27%, var(--surface));
+}
+
+.data .usedFill {
+  background: color-mix(in oklab, var(--tone-teal) 20%, var(--surface));
+}
+
+.new {
+  background: color-mix(in oklab, var(--accent) 28%, var(--surface));
+  border-color: color-mix(in oklab, var(--accent) 44%, var(--surface));
+}
+
+.new .usedFill {
+  background: color-mix(in oklab, var(--accent) 34%, var(--surface));
+}
+
+.unallocated {
+  background: color-mix(in oklab, var(--surface-muted) 55%, var(--surface));
+  border-color: var(--border-strong);
+  border-style: dashed;
+}
+
+.unallocated .segmentSize {
+  color: var(--text-muted);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 16px;
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--text-xs);
+}
+
+.swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  border: 1px solid transparent;
+  flex: 0 0 auto;
+}
+
+.legendLabel {
+  color: var(--text-secondary);
+}
+
+.legendSize {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
