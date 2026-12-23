@@ -36,12 +36,38 @@ pub fn register(init_options: zli.InitOptions) !*zli.Command {
         .default_value = .{ .Bool = true },
     });
 
+    try cmd.addFlag(.{
+        .name = "delete-entry",
+        .shortcut = "b",
+        .description = "Optional 4-digit hex UEFI Boot#### ID to delete via efibootmgr",
+        .type = .String,
+        .default_value = .{ .String = "" },
+    });
+
+    try cmd.addFlag(.{
+        .name = "order",
+        .shortcut = "o",
+        .description = "Optional comma-separated hex boot order to apply (e.g. 0001,0002)",
+        .type = .String,
+        .default_value = .{ .String = "" },
+    });
+
+    try cmd.addFlag(.{
+        .name = "force-current",
+        .description = "Allow deleting the currently booted UEFI entry (dangerous)",
+        .type = .Bool,
+        .default_value = .{ .Bool = false },
+    });
+
     return cmd;
 }
 
 pub fn execute(ctx: zli.CommandContext) !void {
     const esp_path = ctx.flag("esp", []const u8);
     const dry_run = ctx.flag("dry-run", bool);
+    const delete_entry_hex = ctx.flag("delete-entry", []const u8);
+    const order_raw = ctx.flag("order", []const u8);
+    const force_current = ctx.flag("force-current", bool);
 
     try ctx.writer.print("Inspecting UEFI NVRAM and ESP directory at '{s}'...\n", .{esp_path});
     if (dry_run) {
@@ -92,6 +118,29 @@ pub fn execute(ctx: zli.CommandContext) !void {
         });
     }
 
+    const mode: exec.ExecutionMode = if (dry_run) .dry_run else .live;
+    var executor = exec.SystemExecutor.init(ctx.allocator, ctx.io, mode);
+    defer executor.deinit();
+
+    // Optional NVRAM boot entry deletion
+    if (delete_entry_hex.len > 0) {
+        const boot_num = std.fmt.parseInt(u16, delete_entry_hex, 16) catch {
+            try ctx.writer.print("\nError: Invalid hex boot entry ID '{s}' (expected e.g. 0003).\n", .{delete_entry_hex});
+            return error.InvalidBootEntryId;
+        };
+        try runNvramDelete(ctx.allocator, &executor, bm, boot_num, force_current, ctx.writer);
+    }
+
+    // Optional NVRAM boot order rewrite
+    if (order_raw.len > 0) {
+        const order = efi.parseBootOrder(ctx.allocator, order_raw) catch |err| {
+            try ctx.writer.print("\nError: Invalid boot order '{s}': {t}\n", .{ order_raw, err });
+            return err;
+        };
+        defer ctx.allocator.free(order);
+        try runNvramReorder(ctx.allocator, &executor, order, ctx.writer);
+    }
+
     // 2. Scan ESP EFI directory
     const efi_dir_path = try std.fmt.allocPrint(ctx.allocator, "{s}/EFI", .{esp_path});
     defer ctx.allocator.free(efi_dir_path);
@@ -125,33 +174,83 @@ pub fn execute(ctx: zli.CommandContext) !void {
         }
 
         if (dry_run) {
-            var executor = exec.SystemExecutor.init(ctx.allocator, ctx.io, .dry_run);
-            defer executor.deinit();
-
             try ctx.writer.print("\nSimulated Cleanup Commands:\n", .{});
-            try runOrphanCleanup(ctx.allocator, &executor, esp_path, orphans, ctx.writer);
+            _ = try runOrphanCleanup(ctx.allocator, &executor, esp_path, orphans, ctx.writer);
             try ctx.writer.print("\nTo remove orphaned directories, re-run with: oscraft boot-clean --dry-run=false\n", .{});
         } else {
-            var executor = exec.SystemExecutor.init(ctx.allocator, ctx.io, .live);
-            defer executor.deinit();
-
             try ctx.writer.print("\nRemoving orphaned EFI directories...\n", .{});
-            try runOrphanCleanup(ctx.allocator, &executor, esp_path, orphans, ctx.writer);
-            try ctx.writer.print("\nESP cleanup complete.\n", .{});
+            const summary = try runOrphanCleanup(ctx.allocator, &executor, esp_path, orphans, ctx.writer);
+            try ctx.writer.print("\nESP cleanup finished: {d} succeeded, {d} failed.\n", .{ summary.succeeded, summary.failed });
         }
     }
 }
 
+pub const CleanupSummary = struct {
+    succeeded: usize,
+    failed: usize,
+};
+
+/// Builds and dispatches `efibootmgr -b <XXXX> -B` using BootManager safety guardrails.
+pub fn runNvramDelete(
+    allocator: std.mem.Allocator,
+    executor: *exec.SystemExecutor,
+    bm: efi.BootManager,
+    boot_num: u16,
+    force_current: bool,
+    writer: *std.Io.Writer,
+) !void {
+    const del_args = try bm.buildDeleteArgs(allocator, boot_num, force_current);
+    defer {
+        allocator.free(del_args[2]);
+        allocator.free(del_args);
+    }
+
+    if (executor.mode == .dry_run) {
+        try writer.print("\n[DRY-RUN] efibootmgr -b {s} -B\n", .{del_args[2]});
+    } else {
+        try writer.print("\nDeleting UEFI NVRAM entry Boot{s}...\n", .{del_args[2]});
+    }
+    try executor.dispatch(del_args);
+}
+
+/// Builds and dispatches `efibootmgr -o <XXXX,YYYY,...>` using BootManager guardrails.
+pub fn runNvramReorder(
+    allocator: std.mem.Allocator,
+    executor: *exec.SystemExecutor,
+    order: []const u16,
+    writer: *std.Io.Writer,
+) !void {
+    const reorder_args = try efi.BootManager.buildReorderArgs(allocator, order);
+    defer {
+        allocator.free(reorder_args[2]);
+        allocator.free(reorder_args);
+    }
+
+    if (executor.mode == .dry_run) {
+        try writer.print("\n[DRY-RUN] efibootmgr -o {s}\n", .{reorder_args[2]});
+    } else {
+        try writer.print("\nReordering UEFI boot sequence to {s}...\n", .{reorder_args[2]});
+    }
+    try executor.dispatch(reorder_args);
+}
+
 /// Builds and dispatches removal commands for each orphaned EFI directory via `executor`.
+/// Continues past individual failures so one protected/busy directory doesn't skip the rest.
 pub fn runOrphanCleanup(
     allocator: std.mem.Allocator,
     executor: *exec.SystemExecutor,
     esp_path: []const u8,
     orphans: []const []const u8,
     writer: *std.Io.Writer,
-) !void {
+) !CleanupSummary {
+    var summary: CleanupSummary = .{ .succeeded = 0, .failed = 0 };
+
     for (orphans) |orphan| {
-        const rm_args = try efi.buildRemoveOrphanDirArgs(allocator, esp_path, orphan);
+        const rm_args = efi.buildRemoveOrphanDirArgs(allocator, esp_path, orphan) catch |err| {
+            try writer.print("  Skipping invalid orphan '{s}': {t}\n", .{ orphan, err });
+            summary.failed += 1;
+            continue;
+        };
         defer {
             allocator.free(rm_args[2]);
             allocator.free(rm_args);
@@ -160,12 +259,17 @@ pub fn runOrphanCleanup(
         if (executor.mode == .dry_run) {
             try writer.print("  [DRY-RUN] rm -rf {s}\n", .{rm_args[2]});
             try executor.dispatch(rm_args);
+            summary.succeeded += 1;
         } else {
             try writer.print("  Removing {s}...\n", .{rm_args[2]});
             executor.dispatch(rm_args) catch |err| {
                 try writer.print("  Failed to remove {s}: {t}\n", .{ rm_args[2], err });
-                return err;
+                summary.failed += 1;
+                continue;
             };
+            summary.succeeded += 1;
         }
     }
+
+    return summary;
 }

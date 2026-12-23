@@ -37,6 +37,7 @@ test "unit: kexec-stage command registration and arguments" {
     try testing.expect(cmd.flags_by_name.contains("cmdline"));
     try testing.expect(cmd.flags_by_name.contains("dry-run"));
     try testing.expect(cmd.flags_by_name.contains("execute"));
+    try testing.expect(cmd.flags_by_name.contains("unload"));
     try testing.expectEqual(@as(usize, 2), cmd.positional_args.items.len);
     try testing.expectEqualStrings("kernel", cmd.positional_args.items[0].name);
     try testing.expectEqualStrings("initrd", cmd.positional_args.items[1].name);
@@ -77,4 +78,20 @@ test "unit: kexec-stage runKexecStage records load and optional jump in dry-run 
         try testing.expectEqualStrings("-l", executor.history.items[0].args[1]);
         try testing.expectEqualStrings("-e", executor.history.items[1].args[1]);
     }
+}
+
+test "unit: kexec-stage runKexecUnload records kexec -u in dry-run mode" {
+    const testing = std.testing;
+    const allocator = testing.allocator;
+
+    var executor = exec.SystemExecutor.init(allocator, testing.io, .dry_run);
+    defer executor.deinit();
+
+    var out_buf: [256]u8 = undefined;
+    var writer = std.Io.Writer.fixed(&out_buf);
+
+    try kexec_stage_cmd.runKexecUnload(allocator, &executor, &writer);
+    try testing.expectEqual(@as(usize, 1), executor.history.items.len);
+    try testing.expectEqualStrings("kexec", executor.history.items[0].args[0]);
+    try testing.expectEqualStrings("-u", executor.history.items[0].args[1]);
 }

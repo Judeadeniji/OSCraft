@@ -1,22 +1,19 @@
-//! OSCraft — Nanoui Webview IPC Services
+//! OSCraft — Native UI State & Kexec Actions
 //!
-//! Holds shared AppState (probing, disk selection, status messages) and defines
-//! the nanoui IPC services: `storage.probeDisks` returns disk DTOs and
-//! `kernel.executeKexec` dispatches `kexec -e` in dry-run or live mode.
+//! Holds shared AppState (probing, disk selection, status messages) for the
+//! native nanoui window and dispatches `kexec -e` in dry-run or live mode.
 //!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
 //! License: MIT
 
 const std = @import("std");
-const nanoui = @import("nanoui");
 const disk = @import("../storage/disk.zig");
 const probe = @import("../storage/probe.zig");
 const kexec = @import("../boot/kexec.zig");
 const exec = @import("../system/exec.zig");
-const dto = @import("dto.zig");
 
-/// Core application state shared between the host process and webview IPC.
+/// Core application state shared by the native UI view and actions.
 pub const AppState = struct {
     allocator: std.mem.Allocator,
     disks_list: []disk.Disk,
@@ -67,7 +64,7 @@ pub const AppState = struct {
 
     pub fn refresh(self: *AppState, io: std.Io) void {
         self.deinit();
-        self.disks_list = probe.probeAllDisks(self.allocator, io) catch &[_]disk.Disk{};
+        self.disks_list = probe.probeAllDisksWithMetadata(self.allocator, io) catch &[_]disk.Disk{};
         if (self.disks_list.len > 0) {
             self.selected_disk = 0;
             self.setStatus("Found {d} drive(s).", .{self.disks_list.len});
@@ -81,31 +78,6 @@ pub const AppState = struct {
         const written = std.fmt.bufPrint(&self.status_buf, fmt, args) catch self.status_buf[0..0];
         self.status_len = written.len;
     }
-
-    pub fn toDto(self: *const AppState, arena: std.mem.Allocator) ![]dto.DiskDto {
-        return dto.disksToDto(arena, self.disks_list);
-    }
-};
-
-/// Service bound to nanoui webview IPC under the "storage" namespace.
-pub const StorageService = struct {
-    pub const nanoui_name = "storage";
-
-    app_state: *AppState,
-    io: std.Io,
-
-    pub const nanoui_params = .{
-        .probeDisks = .{},
-    };
-
-    pub fn probeDisks(self: *StorageService, call: *nanoui.Call) ![]dto.DiskDto {
-        self.app_state.refresh(self.io);
-        return self.app_state.toDto(call.arena);
-    }
-};
-
-pub const ExecuteKexecOptions = struct {
-    dryRun: bool = true,
 };
 
 pub const KexecResult = struct {
@@ -115,34 +87,26 @@ pub const KexecResult = struct {
     message: []const u8,
 };
 
-/// Service bound to nanoui webview IPC under the "kernel" namespace.
-pub const KernelService = struct {
-    pub const nanoui_name = "kernel";
+/// Validates and executes the `kexec -e` jump in dry-run or live mode.
+/// Callers own the returned strings through `allocator` (an arena fits).
+pub fn executeKexecWith(allocator: std.mem.Allocator, io: std.Io, dry_run: bool) !KexecResult {
+    const mode: exec.ExecutionMode = if (dry_run) .dry_run else .live;
+    var executor = exec.SystemExecutor.init(allocator, io, mode);
+    defer executor.deinit();
 
-    io: std.Io,
+    const args = try kexec.KexecStagePlan.buildExecuteArgs(allocator);
+    defer allocator.free(args);
+    const cmd_str = try std.mem.join(allocator, " ", args);
 
-    pub const nanoui_params = .{
-        .executeKexec = .{"opts"},
+    try executor.executeKexecJump();
+
+    return .{
+        .ok = true,
+        .dryRun = dry_run,
+        .command = cmd_str,
+        .message = if (dry_run)
+            "Dry-run validated: kexec -e staged without rebooting."
+        else
+            "kexec -e executed.",
     };
-
-    pub fn executeKexec(self: *KernelService, call: *nanoui.Call, opts: ExecuteKexecOptions) !KexecResult {
-        const mode: exec.ExecutionMode = if (opts.dryRun) .dry_run else .live;
-        var executor = exec.SystemExecutor.init(call.arena, self.io, mode);
-        defer executor.deinit();
-
-        const args = try kexec.KexecStagePlan.buildExecuteArgs(call.arena);
-        const cmd_str = try std.mem.join(call.arena, " ", args);
-
-        try executor.executeKexecJump();
-
-        return .{
-            .ok = true,
-            .dryRun = opts.dryRun,
-            .command = cmd_str,
-            .message = if (opts.dryRun)
-                "Dry-run validated: kexec -e staged without rebooting."
-            else
-                "kexec -e executed.",
-        };
-    }
-};
+}

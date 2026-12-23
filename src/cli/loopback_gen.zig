@@ -74,7 +74,15 @@ pub fn execute(ctx: zli.CommandContext) !void {
     const flavor_flag = ctx.flag("flavor", []const u8);
 
     const flavor: kexec.DistroFlavor = switch (FlavorFlag.parse(flavor_flag)) {
-        .auto => iso.detectDistroFlavor(iso_path),
+        .auto => blk: {
+            if (std.fs.path.isAbsolute(iso_path)) {
+                var header_buf: [iso.PvdOffset + iso.IsoSectorSize]u8 = undefined;
+                if (iso.inspectIsoFile(ctx.io, iso_path, &header_buf)) |inspected| {
+                    break :blk inspected.flavor;
+                } else |_| {}
+            }
+            break :blk iso.detectDistroFlavor(iso_path);
+        },
         .ubuntu => .ubuntu_casper,
         .arch => .arch_iso,
         .fedora => .fedora_dracut,

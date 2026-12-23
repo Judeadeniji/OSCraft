@@ -102,6 +102,22 @@ test "flow: boot order reconstruction arguments" {
     try testing.expectEqualStrings("0002,0001,0000", reorder_args[2]);
 }
 
+test "unit: parse comma-separated boot order list" {
+    const testing = std.testing;
+    const allocator = testing.allocator;
+
+    const order = try efi.parseBootOrder(allocator, "0002, 0001 ,2001");
+    defer allocator.free(order);
+
+    try testing.expectEqual(@as(usize, 3), order.len);
+    try testing.expectEqual(@as(u16, 0x0002), order[0]);
+    try testing.expectEqual(@as(u16, 0x0001), order[1]);
+    try testing.expectEqual(@as(u16, 0x2001), order[2]);
+
+    try testing.expectError(error.InvalidBootOrder, efi.parseBootOrder(allocator, "0001,zzzz"));
+    try testing.expectError(error.EmptyBootOrder, efi.parseBootOrder(allocator, " , "));
+}
+
 test "flow: detect orphaned EFI directories on ESP" {
     const testing = std.testing;
     const allocator = testing.allocator;

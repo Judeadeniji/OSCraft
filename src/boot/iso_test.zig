@@ -48,6 +48,30 @@ test "unit: inspect synthetic ISO9660 header with PVD" {
     try testing.expectEqualStrings("/casper/initrd", inspection.initrd_in_iso);
 }
 
+test "unit: iso inspection and kexec flavor share identical commandlines" {
+    const testing = std.testing;
+    const allocator = testing.allocator;
+
+    var header_buf: [35 * 1024]u8 = undefined;
+    @memset(&header_buf, 0);
+    const pvd_offset = iso.PvdOffset;
+    header_buf[pvd_offset] = 0x01;
+    @memcpy(header_buf[pvd_offset + 1 .. pvd_offset + 6], "CD001");
+    const vol_id = "Fedora-WS-Live-40";
+    @memcpy(header_buf[pvd_offset + 40 .. pvd_offset + 40 + vol_id.len], vol_id);
+
+    const inspection = try iso.inspectIsoHeaderBytes(&header_buf, "Fedora-Workstation-Live-x86_64-40.iso");
+    try testing.expectEqual(kexec.DistroFlavor.fedora_dracut, inspection.flavor);
+
+    const from_iso = try iso.renderInspectionCmdline(allocator, inspection, "/boot/iso/Fedora.iso");
+    defer allocator.free(from_iso);
+    const from_kexec = try inspection.flavor.buildDefaultCmdline(allocator, "/boot/iso/Fedora.iso", inspection.volume_id);
+    defer allocator.free(from_kexec);
+
+    try testing.expectEqualStrings(from_kexec, from_iso);
+    try testing.expect(std.mem.indexOf(u8, from_iso, "root=live:CDLABEL=Fedora-WS-Live-40") != null);
+}
+
 test "unit: inspect invalid ISO header returns error" {
     const testing = std.testing;
 

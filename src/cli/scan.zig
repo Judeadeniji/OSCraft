@@ -73,8 +73,8 @@ fn scanSingleDisk(ctx: zli.CommandContext, disk_name: []const u8) !void {
 
     try ctx.writer.print("Target Disk: {s}\n", .{dev_path});
 
-    // Probe via sysfs directly (reliable, requires zero root privileges)
-    var maybe_disk: ?disk.Disk = probe.probeFromSysfs(ctx.allocator, ctx.io, dev_path) catch null;
+    // Probe via sysfs and enrich with lsblk metadata (filesystem, label, mountpoint, PT type)
+    var maybe_disk: ?disk.Disk = probe.probeWithMetadata(ctx.allocator, ctx.io, dev_path) catch null;
 
     if (maybe_disk == null) {
         // Fallback to sfdisk -d
@@ -103,6 +103,7 @@ fn scanSingleDisk(ctx: zli.CommandContext, disk_name: []const u8) !void {
     var parsed_disk = maybe_disk.?;
     defer probe.freeDisk(&parsed_disk);
 
+    try ctx.writer.print("  Partition Table: {s}\n", .{@tagName(parsed_disk.table_type)});
     try ctx.writer.print("  Total Capacity: {d:.2} GiB ({d} sectors)\n", .{
         parsed_disk.totalGiB(),
         parsed_disk.size_sectors,
@@ -110,12 +111,16 @@ fn scanSingleDisk(ctx: zli.CommandContext, disk_name: []const u8) !void {
 
     try ctx.writer.print("  Partitions ({d}):\n", .{parsed_disk.partitions.items.len});
     for (parsed_disk.partitions.items) |part| {
-        try ctx.writer.print("    - {s}: sectors {d}..{d} ({d:.2} GiB)\n", .{
+        try ctx.writer.print("    - {s}: sectors {d}..{d} ({d:.2} GiB)", .{
             part.name,
             part.start_sector,
             part.endSector(),
             part.sizeGiB(),
         });
+        if (part.fstype) |fs| try ctx.writer.print(" fs={s}", .{fs});
+        if (part.label) |label| try ctx.writer.print(" label=\"{s}\"", .{label});
+        if (part.mountpoint) |mp| try ctx.writer.print(" mount={s}", .{mp});
+        try ctx.writer.print("\n", .{});
     }
 
     // Calculate unallocated gaps

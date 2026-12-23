@@ -169,6 +169,21 @@ pub const BootManager = struct {
     }
 };
 
+/// Parses a comma- or whitespace-separated list of hex UEFI boot numbers
+/// (e.g. "0001,0002") into an owned slice of numeric IDs.
+pub fn parseBootOrder(allocator: std.mem.Allocator, raw: []const u8) ![]u16 {
+    var list: std.ArrayList(u16) = .empty;
+    errdefer list.deinit(allocator);
+
+    var tokens = std.mem.tokenizeAny(u8, raw, ", \t");
+    while (tokens.next()) |tok| {
+        const num = std.fmt.parseInt(u16, tok, 16) catch return error.InvalidBootOrder;
+        try list.append(allocator, num);
+    }
+    if (list.items.len == 0) return error.EmptyBootOrder;
+    return list.toOwnedSlice(allocator);
+}
+
 fn containsIgnoreCase(haystack: []const u8, needle: []const u8) bool {
     if (needle.len > haystack.len) return false;
     if (needle.len == 0) return true;

@@ -100,4 +100,14 @@ test "flow: distribution flavor default commandlines" {
     const fedora_cmd = try kexec.DistroFlavor.fedora_dracut.defaultCmdline(allocator, iso);
     defer allocator.free(fedora_cmd);
     try testing.expect(std.mem.indexOf(u8, fedora_cmd, "rd.live.ram") != null);
+    try testing.expect(std.mem.indexOf(u8, fedora_cmd, "root=live:/boot/iso/ubuntu.iso") != null);
+
+    const fedora_labeled = try kexec.DistroFlavor.fedora_dracut.buildDefaultCmdline(
+        allocator,
+        "/boot/iso/Fedora.iso",
+        "Fedora-WS-Live-40",
+    );
+    defer allocator.free(fedora_labeled);
+    try testing.expect(std.mem.indexOf(u8, fedora_labeled, "root=live:CDLABEL=Fedora-WS-Live-40") != null);
+    try testing.expect(std.mem.indexOf(u8, fedora_labeled, "/boot/iso/Fedora.iso") == null);
 }

@@ -39,13 +39,6 @@ pub fn build(b: *std.Build) void {
 
     b.installArtifact(exe);
 
-    // Frontend build step (Bun + Vite)
-    const frontend_cmd = b.addSystemCommand(&.{ "bun", "run", "build" });
-    frontend_cmd.setCwd(b.path("frontend"));
-
-    const ui_step = b.step("ui", "Build the web frontend assets");
-    ui_step.dependOn(&frontend_cmd.step);
-
     const gui_exe = b.addExecutable(.{
         .name = "oscraft-gui",
         .root_module = b.createModule(.{
@@ -60,8 +53,20 @@ pub fn build(b: *std.Build) void {
         }),
     });
 
-    gui_exe.step.dependOn(&frontend_cmd.step);
     b.installArtifact(gui_exe);
+
+    const daemon_exe = b.addExecutable(.{
+        .name = "oscraftd",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/oscraftd_main.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "OSCraft", .module = mod },
+            },
+        }),
+    });
+    b.installArtifact(daemon_exe);
 
     const run_step = b.step("run", "Run the CLI app");
     const run_cmd = b.addRunArtifact(exe);
@@ -85,7 +90,13 @@ pub fn build(b: *std.Build) void {
     });
     const run_exe_tests = b.addRunArtifact(exe_tests);
 
+    const daemon_tests = b.addTest(.{
+        .root_module = daemon_exe.root_module,
+    });
+    const run_daemon_tests = b.addRunArtifact(daemon_tests);
+
     const test_step = b.step("test", "Run tests");
     test_step.dependOn(&run_mod_tests.step);
     test_step.dependOn(&run_exe_tests.step);
+    test_step.dependOn(&run_daemon_tests.step);
 }

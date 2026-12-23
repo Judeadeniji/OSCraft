@@ -103,3 +103,63 @@ test "unit: plan live btrfs expansion and verify sgdisk and btrfs arguments" {
     try testing.expectEqualStrings("/dev/sda1", btrfs_args[4]);
     try testing.expectEqualStrings("/", btrfs_args[5]);
 }
+
+test "unit: planLiveBtrfsExpansion enforces GPT, size bounds, and 1 MiB start alignment" {
+    const testing = std.testing;
+    const allocator = testing.allocator;
+
+    var mbr_disk = disk.Disk{
+        .allocator = allocator,
+        .name = "/dev/sdb",
+        .node = "/dev/sdb",
+        .model = "MBR Drive",
+        .size_sectors = 100_000_000,
+        .size_bytes = 100_000_000 * 512,
+        .table_type = .MBR,
+        .partitions = .empty,
+        .gaps = .empty,
+    };
+    defer mbr_disk.deinit();
+    try mbr_disk.gaps.append(allocator, .{
+        .start_sector = 2048,
+        .end_sector = 10_000_000,
+        .size_sectors = 9_997_953,
+        .size_bytes = 9_997_953 * 512,
+        .is_aligned = true,
+    });
+    try testing.expectError(
+        error.UnsupportedPartitionTable,
+        expand.planLiveBtrfsExpansion(allocator, mbr_disk, "/", null),
+    );
+
+    var unaligned_disk = disk.Disk{
+        .allocator = allocator,
+        .name = "/dev/sdc",
+        .node = "/dev/sdc",
+        .model = "Unaligned Drive",
+        .size_sectors = 100_000_000,
+        .size_bytes = 100_000_000 * 512,
+        .table_type = .GPT,
+        .partitions = .empty,
+        .gaps = .empty,
+    };
+    defer unaligned_disk.deinit();
+    // Start sector 2049 is NOT 1 MiB aligned (should align up to 4096)
+    try unaligned_disk.gaps.append(allocator, .{
+        .start_sector = 2049,
+        .end_sector = 10_000_000,
+        .size_sectors = 10_000_000 - 2049 + 1,
+        .size_bytes = (10_000_000 - 2049 + 1) * 512,
+        .is_aligned = false,
+    });
+
+    try testing.expectError(
+        error.RequestedSizeExceedsGap,
+        expand.planLiveBtrfsExpansion(allocator, unaligned_disk, "/", 100 * 1024 * 1024 * 1024),
+    );
+
+    const plan = try expand.planLiveBtrfsExpansion(allocator, unaligned_disk, "/", 2 * 1024 * 1024 * 1024);
+    defer allocator.free(plan.new_part_node);
+    try testing.expectEqual(@as(u64, 4096), plan.start_sector);
+    try testing.expect(plan.is_aligned);
+}

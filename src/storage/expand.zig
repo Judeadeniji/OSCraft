@@ -17,6 +17,8 @@ pub const ExpandError = error{
     GapTooSmall,
     PartitionLimitReached,
     InvalidPartitionNode,
+    UnsupportedPartitionTable,
+    RequestedSizeExceedsGap,
 };
 
 pub const ExpandPlan = struct {
@@ -117,6 +119,9 @@ pub fn planLiveBtrfsExpansion(
     mount_point: []const u8,
     requested_size_bytes: ?u64,
 ) !ExpandPlan {
+    if (d.table_type != .GPT) {
+        return error.UnsupportedPartitionTable;
+    }
     if (d.gaps.items.len == 0) {
         return error.NoUnallocatedGaps;
     }
@@ -130,23 +135,53 @@ pub fn planLiveBtrfsExpansion(
     }
 
     const gap = best_gap.?;
-    if (gap.size_bytes < (1024 * 1024 * 1024)) { // Must be at least 1 GiB
+    const min_bytes: u64 = 1024 * 1024 * 1024; // Must be at least 1 GiB
+    if (gap.size_bytes < min_bytes) {
         return error.GapTooSmall;
     }
 
-    const start_sector = gap.start_sector;
-    var alloc_sectors = gap.size_sectors;
+    const sec_size = if (d.sector_size == 0) disk.SectorSize else d.sector_size;
+    const align_sectors = d.alignmentSectors();
+
+    var aligned_start = gap.start_sector;
+    if (aligned_start % align_sectors != 0) {
+        aligned_start += (align_sectors - (aligned_start % align_sectors));
+    }
+    if (aligned_start > gap.end_sector) {
+        return error.GapTooSmall;
+    }
+    const usable_sectors = gap.end_sector - aligned_start + 1;
+    const usable_bytes = usable_sectors * sec_size;
+    if (usable_bytes < min_bytes) {
+        return error.GapTooSmall;
+    }
+
+    var start_sector = aligned_start;
+    var alloc_sectors = usable_sectors;
 
     if (requested_size_bytes) |req| {
-        const req_sectors = (req + disk.SectorSize - 1) / disk.SectorSize;
-        // Align up to 1 MiB boundary
-        const aligned_sectors = ((req_sectors + disk.Alignment1MiB - 1) / disk.Alignment1MiB) * disk.Alignment1MiB;
-        if (aligned_sectors < alloc_sectors) {
-            alloc_sectors = aligned_sectors;
+        if (req > usable_bytes) {
+            return error.RequestedSizeExceedsGap;
         }
+        const aligned_gap = disk.DiskGap{
+            .start_sector = aligned_start,
+            .end_sector = gap.end_sector,
+            .size_sectors = usable_sectors,
+            .size_bytes = usable_bytes,
+            .is_aligned = true,
+        };
+        const part_plan = disk.Disk.planPartitionWithSectorSize(aligned_gap, req, sec_size) catch |err| switch (err) {
+            error.InsufficientSpace => return error.RequestedSizeExceedsGap,
+            else => return err,
+        };
+        start_sector = part_plan.start_sector;
+        alloc_sectors = part_plan.size_sectors;
     }
 
     const next_num = findAvailablePartitionNumber(d.partitions.items);
+    if (next_num > 128) {
+        return error.PartitionLimitReached;
+    }
     const new_node = try formatPartitionNode(allocator, d.node, next_num);
     errdefer allocator.free(new_node);
 
@@ -157,7 +192,7 @@ pub fn planLiveBtrfsExpansion(
         .new_part_node = new_node,
         .start_sector = start_sector,
         .size_sectors = alloc_sectors,
-        .size_bytes = alloc_sectors * disk.SectorSize,
-        .is_aligned = (start_sector % disk.Alignment1MiB == 0),
+        .size_bytes = alloc_sectors * sec_size,
+        .is_aligned = (start_sector % align_sectors == 0),
     };
 }

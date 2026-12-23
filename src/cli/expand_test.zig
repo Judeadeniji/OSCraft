@@ -36,3 +36,33 @@ test "unit: expand command registration and flags" {
     try testing.expect(cmd.flags_by_name.contains("size"));
     try testing.expect(cmd.flags_by_name.contains("dry-run"));
 }
+
+test "unit: expand validateLiveMountsContent enforces safety guardrails and btrfs target" {
+    const testing = std.testing;
+    const allocator = testing.allocator;
+
+    const mounts =
+        \\/dev/nvme0n1p2 / btrfs rw,relatime 0 0
+        \\/dev/nvme0n1p1 /boot/efi vfat rw,relatime 0 0
+        \\/dev/sda1 /data ext4 rw,relatime 0 0
+    ;
+
+    try expand_cmd.validateLiveMountsContent(allocator, mounts, "/dev/nvme0n1", "/dev/nvme0n1p3", "/");
+
+    try testing.expectError(
+        error.ProtectedRootPartition,
+        expand_cmd.validateLiveMountsContent(allocator, mounts, "/dev/nvme0n1p2", "/dev/nvme0n1p3", "/"),
+    );
+    try testing.expectError(
+        error.ProtectedEspPartition,
+        expand_cmd.validateLiveMountsContent(allocator, mounts, "/dev/nvme0n1", "/dev/nvme0n1p1", "/"),
+    );
+    try testing.expectError(
+        error.TargetMountNotBtrfs,
+        expand_cmd.validateLiveMountsContent(allocator, mounts, "/dev/sda", "/dev/sda2", "/data"),
+    );
+    try testing.expectError(
+        error.TargetMountNotFound,
+        expand_cmd.validateLiveMountsContent(allocator, mounts, "/dev/sda", "/dev/sda2", "/mnt/missing"),
+    );
+}

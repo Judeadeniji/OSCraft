@@ -11,35 +11,74 @@
 
 const std = @import("std");
 
+/// Single source of truth for per-flavor live-boot command-line templates.
+/// `{iso}` expands to the ISO path and `{vol}` to the ISO volume label.
+pub const CmdlineTemplates = struct {
+    pub const ubuntu_casper = "boot=casper iso-scan/filename={iso} toram quiet splash";
+    pub const arch_iso = "img_loop={iso} copytoram=y quiet";
+    pub const fedora_dracut = "root=live:CDLABEL={vol} rd.live.image rd.live.ram quiet";
+    pub const fedora_dracut_iso = "root=live:{iso} rd.live.image rd.live.ram quiet";
+    pub const generic = "findiso={iso} toram quiet";
+};
+
+/// Expands `{iso}` and `{vol}` placeholders in a flavor command-line template.
+pub fn renderCmdlineTemplate(
+    allocator: std.mem.Allocator,
+    template: []const u8,
+    iso_path: []const u8,
+    volume_label: []const u8,
+) ![]const u8 {
+    var out: std.ArrayList(u8) = .empty;
+    errdefer out.deinit(allocator);
+
+    var i: usize = 0;
+    while (i < template.len) {
+        if (std.mem.startsWith(u8, template[i..], "{iso}")) {
+            try out.appendSlice(allocator, iso_path);
+            i += "{iso}".len;
+        } else if (std.mem.startsWith(u8, template[i..], "{vol}")) {
+            try out.appendSlice(allocator, volume_label);
+            i += "{vol}".len;
+        } else {
+            try out.append(allocator, template[i]);
+            i += 1;
+        }
+    }
+
+    return out.toOwnedSlice(allocator);
+}
+
 pub const DistroFlavor = enum {
     ubuntu_casper,
     arch_iso,
     fedora_dracut,
     generic,
 
-    pub fn defaultCmdline(self: DistroFlavor, allocator: std.mem.Allocator, iso_path: []const u8) ![]const u8 {
+    /// Returns the shared cmdline template for this flavor. Fedora uses the
+    /// ISO volume label when available and falls back to the ISO path.
+    pub fn cmdlineTemplate(self: DistroFlavor, volume_label: []const u8) []const u8 {
         return switch (self) {
-            .ubuntu_casper => try std.fmt.allocPrint(
-                allocator,
-                "boot=casper iso-scan/filename={s} toram quiet splash",
-                .{iso_path},
-            ),
-            .arch_iso => try std.fmt.allocPrint(
-                allocator,
-                "img_loop={s} copytoram=y quiet",
-                .{iso_path},
-            ),
-            .fedora_dracut => try std.fmt.allocPrint(
-                allocator,
-                "root=live:{s} rd.live.image rd.live.ram quiet",
-                .{iso_path},
-            ),
-            .generic => try std.fmt.allocPrint(
-                allocator,
-                "findiso={s} toram quiet",
-                .{iso_path},
-            ),
+            .ubuntu_casper => CmdlineTemplates.ubuntu_casper,
+            .arch_iso => CmdlineTemplates.arch_iso,
+            .fedora_dracut => if (volume_label.len > 0)
+                CmdlineTemplates.fedora_dracut
+            else
+                CmdlineTemplates.fedora_dracut_iso,
+            .generic => CmdlineTemplates.generic,
         };
+    }
+
+    pub fn defaultCmdline(self: DistroFlavor, allocator: std.mem.Allocator, iso_path: []const u8) ![]const u8 {
+        return self.buildDefaultCmdline(allocator, iso_path, "");
+    }
+
+    pub fn buildDefaultCmdline(
+        self: DistroFlavor,
+        allocator: std.mem.Allocator,
+        iso_path: []const u8,
+        volume_label: []const u8,
+    ) ![]const u8 {
+        return renderCmdlineTemplate(allocator, self.cmdlineTemplate(volume_label), iso_path, volume_label);
     }
 };
 

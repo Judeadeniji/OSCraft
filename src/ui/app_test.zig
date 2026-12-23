@@ -1,7 +1,6 @@
-//! OSCraft — Application State & Web IPC Unit Tests
+//! OSCraft — Application State & Boot Classification Unit Tests
 //!
-//! Tests AppState lifecycle and selection, DTO serialization for the webview,
-//! boot-partition detection, and registered IPC service names.
+//! Tests AppState lifecycle and selection plus boot-partition detection.
 //!
 //! Author:  Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
 //! Date:    November 2026
@@ -68,41 +67,7 @@ test "app: AppState selectedDisk management" {
     try std.testing.expect(state.selectedDisk() == null);
 }
 
-test "app: toDto serialization for webview" {
-    const allocator = std.testing.allocator;
-
-    var state = app.AppState.init(allocator);
-    defer state.deinit();
-
-    const sda_node = try allocator.dupe(u8, "/dev/sda");
-    var fake_disks = try allocator.alloc(disk.Disk, 1);
-    fake_disks[0] = disk.Disk{
-        .allocator = allocator,
-        .name = "sda",
-        .node = sda_node,
-        .model = "Test Drive",
-        .size_sectors = 1000,
-        .size_bytes = 1000 * 512,
-        .partitions = .empty,
-        .gaps = .empty,
-    };
-
-    state.disks_list = fake_disks;
-
-    var arena_state = std.heap.ArenaAllocator.init(allocator);
-    defer arena_state.deinit();
-    const dtos = try state.toDto(arena_state.allocator());
-
-    try std.testing.expectEqual(@as(usize, 1), dtos.len);
-    try std.testing.expectEqualStrings("/dev/sda", dtos[0].path);
-    try std.testing.expectEqualStrings("Test Drive", dtos[0].model);
-    try std.testing.expectEqual(disk.PartitionTableType.GPT, dtos[0].tableType);
-}
-
-test "app: isBootPartition detection and IPC service names" {
-    try std.testing.expectEqualStrings("storage", app.StorageService.nanoui_name);
-    try std.testing.expectEqualStrings("kernel", app.KernelService.nanoui_name);
-
+test "app: isBootPartition detection" {
     const efi_part = disk.Partition{
         .name = "nvme0n1p1",
         .node = "/dev/nvme0n1p1",

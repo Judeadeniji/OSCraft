@@ -1,0 +1,26 @@
+{
+  "skills": {
+    "apple-hig": {
+      "commit": "2206ff935b4affa9ad249a5399a3e8e29f5f6edd",
+      "computedHash": "97d6792964e7447fb29408369c49d82d2d11f196a46e154dbe5a82e7c827ee50",
+      "skillPath": "SKILL.md",
+      "source": "justinwetch/HIGAgentSkills",
+      "sourceType": "github"
+    },
+    "audit-ai-design-slop": {
+      "commit": "edf092b8dcd15d886a0e0c213bde7f0bb5d34d33",
+      "computedHash": "3397b8c0b2f8510f5eae67351501079e9e7a65189268ff62d7f4ce2b7da99d32",
+      "skillPath": "agent-skills/ui/audit-ai-design-slop/SKILL.md",
+      "source": "MengTo/Skills",
+      "sourceType": "github"
+    },
+    "brand-identity": {
+      "commit": "4639362602153ddeed49b593dd7f286bfa9627c2",
+      "computedHash": "aae1d0851d4e93da132fab945b818082befcb01779b0458b28f649fd4c17c3ce",
+      "skillPath": "skills/brand-identity/SKILL.md",
+      "source": "fatihaydost/brand-identity-skill",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

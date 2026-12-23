@@ -19,16 +19,14 @@ Before editing files for a substantial task:
 ## 1. Toolchain & Environment
 
 - **Zig Version**: This project strictly targets **Zig 0.17.0+**.
-- **Executable Path**: The Zig 0.17 binary on this environment is located at `~/.local/bin/zig17` (or invoked as `zig17`). Do not use system `zig` if it points to an older version (e.g. Zig 0.15).
+- **Executable Path**: The Zig 0.17 binary on this environment is located at `~/.zvm/bin/zig` (or invoked as `zig`). Do not use system `zig` if it points to an older version (e.g. Zig 0.15).
 - **Test Command**:
   ```bash
-  ~/.local/bin/zig17 build test
-  # or
-  zig17 build test
+  zig build test
   ```
 - **Build / Run Command**:
   ```bash
-  ~/.local/bin/zig17 build run
+  zig build run
   ```
 
 ---
@@ -53,46 +51,6 @@ const helper = @import("helper.zig");
 
 test "example" {
     _ = helper;
-}
-```
-
-### 🚫 ABSOLUTE BAN ON `useEffect`
-- **`useEffect` is strictly banned across this repository.**
-- Never use `useEffect` in React components, pages, or custom hooks.
-- **Rule**: Do not use effects for data fetching, state synchronization, or derived values.
-  - **Data loading**: Use **TanStack Query / React Query** (`useQuery`), TanStack Router route `loader` functions, or event-driven IPC triggers.
-  - **User events & mutations**: Execute side effects directly inside event handlers (`onClick`, `onChange`, `onSubmit`) or mutations (`useMutation`).
-  - **Derived state**: Compute values directly during render.
-  - **Subscriptions / External stores**: Use `useSyncExternalStore`.
-
-```tsx
-// ❌ WRONG (BANNED):
-function DiskList() {
-  const [disks, setDisks] = useState([]);
-  useEffect(() => {
-    fetchDisks().then(setDisks);
-  }, []);
-  return <div>{disks.map(...)}</div>;
-}
-
-// ✅ CORRECT (React Query / TanStack Query):
-function DiskList() {
-  const { data: disks = [] } = useQuery({
-    queryKey: ['disks'],
-    queryFn: fetchDisks,
-  });
-  return <div>{disks.map(...)}</div>;
-}
-
-// ✅ ALSO CORRECT (TanStack Router loader):
-export const Route = createFileRoute('/')({
-  loader: async () => fetchDisks(),
-  component: DiskList,
-});
-
-function DiskList() {
-  const disks = Route.useLoaderData();
-  return <div>{disks.map(...)}</div>;
 }
 ```
 
@@ -144,28 +102,7 @@ Every new or modified Zig source file in `src/` must retain or include the canon
 
 ## Product blueprint
 
-Read [`docs/blueprint.md`](docs/blueprint.md) for product scope, MVP features, draw/privacy model, site map, SEO, monetization, and growth. Prefer that file over the original PDF. When the blueprint and the shipped UI disagree, follow the repo (TanStack Start, Giftly night-village / paper, Santa's Secret draw) unless the task is explicitly to change product direction.
-
----
-
-## Styling: Tailwind CSS v4
-
-Always write Tailwind CSS v4 (installed: `tailwindcss` / `@tailwindcss/vite` v4). Do not use v3 syntax or install a v3 toolchain. Tailwind is imported from CSS with `@import "tailwindcss"` in [`src/styles.css`](src/styles.css); never use `@tailwind` directives.
-
-- CSS-first config. No `tailwind.config.js/ts` and no `@config` unless explicitly required. Design tokens, fonts, breakpoints, keyframes, and animations belong in `@theme` / `@theme inline` in `src/styles.css`. Use `:root` only for plain CSS variables that should not generate Tailwind utilities/variants.
-- Register plugins with `@plugin '...'` and project-level primitives with `@utility` / `@custom-variant` in CSS. Do not create utilities with `@layer utilities`; use `@utility` so variants such as `hover:` and `lg:` work.
-- Use the v4 utility semantics and names:
-  - Opacity modifiers use slash syntax: `bg-sky/40`, `text-ink/70`; `bg-opacity-*`, `text-opacity-*`, `border-opacity-*`, `ring-opacity-*`, `divide-opacity-*`, and `placeholder-opacity-*` are removed.
-  - Migrating v3 `outline-none` → use `outline-hidden` in v4 (v4's `outline-none` actually sets `outline-style: none`). `outline-<number>` implies `solid`; no need for `outline outline-2`.
-  - Default `ring` width is 1px (not 3px) and `ring`/`border` default to `currentColor`, so set color and width explicitly: `ring-2 ring-berry/40`, `border border-border`.
-  - Renames: `shadow-sm`→`shadow-xs`, `shadow`→`shadow-sm`, `drop-shadow-sm`→`drop-shadow-xs`, `drop-shadow`→`drop-shadow-sm`, `blur-sm`→`blur-xs`, `blur`→`blur-sm`, `backdrop-blur-sm`→`backdrop-blur-xs`, `rounded-sm`→`rounded-xs`, `rounded`→`rounded-sm`, `flex-shrink-*`→`shrink-*`, `flex-grow-*`→`grow-*`, `overflow-ellipsis`→`text-ellipsis`, `decoration-slice`/`decoration-clone`→`box-decoration-slice`/`box-decoration-clone`.
-  - Important modifier goes at the end: `bg-berry!`, `hover:bg-berry/80!` (leading `!` is deprecated).
-  - Use `size-*` for square dimensions and `gap-*` for flex/grid spacing; the spacing scale is dynamic (`mt-17`, `w-29`).
-  - Arbitrary CSS variables use parens: `bg-(--brand)` (not `bg-[--brand]`). Gradients are `bg-linear-*` / `bg-radial-*` / `bg-conic-*` (not `bg-gradient-*`); gradient stops persist across variants.
-  - Stacked variants apply left-to-right: `*:first:pt-0`, not `first:*:pt-0`. Reset transforms with `scale-none` / `rotate-none` / `translate-none`, not `transform-none`.
-  - `hover:` only applies on devices that support hover. Treat hover as enhancement; use `active:`/`focus-visible:` for touch-critical behavior.
-  - Class names must appear as complete static strings; Tailwind scans source text and will not detect concatenated fragments. Map dynamic values to full class strings. Use `@source` for unusual source locations and `@source inline()` only for real safelisting needs.
-- Prefer existing tokens/utilities already defined in `src/styles.css` over hardcoded hex values. Add new tokens to `@theme inline` and reference the `:root` variable rather than duplicating colors.
+Read [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md) for product scope, architecture, safety model, and roadmap.
 
 ---
 

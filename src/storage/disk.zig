@@ -14,6 +14,16 @@ pub const PartitionTableType = enum {
     GPT,
     MBR,
     RAW,
+
+    const label_map = std.StaticStringMap(PartitionTableType).initComptime(.{
+        .{ "gpt", .GPT },
+        .{ "dos", .MBR },
+        .{ "mbr", .MBR },
+    });
+
+    pub fn fromSfdiskLabel(label: []const u8) PartitionTableType {
+        return label_map.get(label) orelse .RAW;
+    }
 };
 
 pub const FilesystemType = enum {
@@ -64,6 +74,9 @@ pub const Partition = struct {
     fstype: ?[]const u8 = null,
     label: ?[]const u8 = null,
     mountpoint: ?[]const u8 = null,
+    owns_fstype: bool = false,
+    owns_label: bool = false,
+    owns_mountpoint: bool = false,
 
     pub fn endSector(self: Partition) u64 {
         if (self.size_sectors == 0) return self.start_sector;
@@ -88,6 +101,8 @@ pub const Disk = struct {
     name: []const u8,
     node: []const u8,
     model: []const u8,
+    owns_model: bool = false,
+    sector_size: u64 = SectorSize,
     size_sectors: u64,
     size_bytes: u64,
     table_type: PartitionTableType = .GPT,
@@ -99,6 +114,22 @@ pub const Disk = struct {
         self.gaps.deinit(self.allocator);
     }
 
+    pub fn alignmentSectors(self: Disk) u64 {
+        const sec = if (self.sector_size == 0) SectorSize else self.sector_size;
+        return @max(1, (1024 * 1024) / sec);
+    }
+
+    pub fn gptHeaderSectors(self: Disk) u64 {
+        const sec = if (self.sector_size == 0) SectorSize else self.sector_size;
+        // Protective MBR (1) + GPT header (1) + 128 x 128-byte entries, rounded up to sectors.
+        const entry_sectors = (128 * 128 + sec - 1) / sec;
+        return 2 + entry_sectors;
+    }
+
+    pub fn firstUsableSector(self: Disk) u64 {
+        return self.alignmentSectors();
+    }
+
     pub fn totalGiB(self: Disk) f64 {
         return @as(f64, @floatFromInt(self.size_bytes)) / (1024.0 * 1024.0 * 1024.0);
     }
@@ -107,19 +138,24 @@ pub const Disk = struct {
     pub fn calculateGaps(self: *Disk) !void {
         self.gaps.clearRetainingCapacity();
 
+        const sec_size = if (self.sector_size == 0) SectorSize else self.sector_size;
+        const align_sectors = self.alignmentSectors();
+        const gpt_header_sectors = self.gptHeaderSectors();
+        const first_usable = self.firstUsableSector();
+
         const parts = self.partitions.items;
         if (parts.len == 0) {
             // Whole disk is unallocated between primary and backup GPT headers
-            if (self.size_sectors > FirstUsableSector + GptHeaderSectors) {
-                const start = FirstUsableSector;
-                const end = self.size_sectors - GptHeaderSectors;
+            if (self.size_sectors > first_usable + gpt_header_sectors) {
+                const start = first_usable;
+                const end = self.size_sectors - gpt_header_sectors;
                 const count = end - start + 1;
                 try self.gaps.append(self.allocator, .{
                     .start_sector = start,
                     .end_sector = end,
                     .size_sectors = count,
-                    .size_bytes = count * SectorSize,
-                    .is_aligned = (start % Alignment1MiB == 0),
+                    .size_bytes = count * sec_size,
+                    .is_aligned = (start % align_sectors == 0),
                 });
             }
             return;
@@ -132,18 +168,18 @@ pub const Disk = struct {
             }
         }.lessThan);
 
-        // Gap before first partition (from 2048 to first partition start)
-        if (parts[0].start_sector > FirstUsableSector) {
-            const gap_start = FirstUsableSector;
+        // Gap before first partition (from first usable 1 MiB offset to first partition start)
+        if (parts[0].start_sector > first_usable) {
+            const gap_start = first_usable;
             const gap_end = parts[0].start_sector - 1;
             const count = gap_end - gap_start + 1;
-            if (count >= Alignment1MiB) {
+            if (count >= align_sectors) {
                 try self.gaps.append(self.allocator, .{
                     .start_sector = gap_start,
                     .end_sector = gap_end,
                     .size_sectors = count,
-                    .size_bytes = count * SectorSize,
-                    .is_aligned = (gap_start % Alignment1MiB == 0),
+                    .size_bytes = count * sec_size,
+                    .is_aligned = (gap_start % align_sectors == 0),
                 });
             }
         }
@@ -158,33 +194,33 @@ pub const Disk = struct {
                 const gap_end = next_start - 1;
                 const count = gap_end - gap_start + 1;
                 // Only register gaps that are at least 1 MiB
-                if (count >= Alignment1MiB) {
+                if (count >= align_sectors) {
                     try self.gaps.append(self.allocator, .{
                         .start_sector = gap_start,
                         .end_sector = gap_end,
                         .size_sectors = count,
-                        .size_bytes = count * SectorSize,
-                        .is_aligned = (gap_start % Alignment1MiB == 0),
+                        .size_bytes = count * sec_size,
+                        .is_aligned = (gap_start % align_sectors == 0),
                     });
                 }
             }
         }
 
-        // Gap after last partition (before backup GPT header at disk end - GptHeaderSectors)
-        if (self.size_sectors > GptHeaderSectors) {
-            const last_usable = self.size_sectors - GptHeaderSectors;
+        // Gap after last partition (before backup GPT header at disk end - gpt_header_sectors)
+        if (self.size_sectors > gpt_header_sectors) {
+            const last_usable = self.size_sectors - gpt_header_sectors;
             const last_end = parts[parts.len - 1].endSector();
             if (last_usable > last_end) {
                 const gap_start = last_end + 1;
                 const gap_end = last_usable;
                 const count = gap_end - gap_start + 1;
-                if (count >= Alignment1MiB) {
+                if (count >= align_sectors) {
                     try self.gaps.append(self.allocator, .{
                         .start_sector = gap_start,
                         .end_sector = gap_end,
                         .size_sectors = count,
-                        .size_bytes = count * SectorSize,
-                        .is_aligned = (gap_start % Alignment1MiB == 0),
+                        .size_bytes = count * sec_size,
+                        .is_aligned = (gap_start % align_sectors == 0),
                     });
                 }
             }
@@ -203,13 +239,21 @@ pub const Disk = struct {
 
     /// Slices an existing gap to produce a 1 MiB sector-aligned partition plan.
     pub fn planPartition(gap: DiskGap, requested_bytes: u64) !PartitionPlan {
+        return planPartitionWithSectorSize(gap, requested_bytes, SectorSize);
+    }
+
+    /// Slices an existing gap using `sector_size` to produce a 1 MiB aligned partition plan.
+    pub fn planPartitionWithSectorSize(gap: DiskGap, requested_bytes: u64, sector_size: u64) !PartitionPlan {
         if (requested_bytes == 0) return error.ZeroSizeRequested;
         if (gap.size_bytes < requested_bytes) return error.InsufficientSpace;
 
+        const sec_size = if (sector_size == 0) SectorSize else sector_size;
+        const align_sectors = @max(1, (1024 * 1024) / sec_size);
+
         // Calculate needed sectors, rounding up to 1 MiB alignment
-        var needed_sectors = (requested_bytes + SectorSize - 1) / SectorSize;
-        if (needed_sectors % Alignment1MiB != 0) {
-            needed_sectors += (Alignment1MiB - (needed_sectors % Alignment1MiB));
+        var needed_sectors = (requested_bytes + sec_size - 1) / sec_size;
+        if (needed_sectors % align_sectors != 0) {
+            needed_sectors += (align_sectors - (needed_sectors % align_sectors));
         }
 
         if (needed_sectors > gap.size_sectors) {
@@ -218,8 +262,8 @@ pub const Disk = struct {
 
         // Ensure start sector is 1 MiB aligned
         var aligned_start = gap.start_sector;
-        if (aligned_start % Alignment1MiB != 0) {
-            aligned_start += (Alignment1MiB - (aligned_start % Alignment1MiB));
+        if (aligned_start % align_sectors != 0) {
+            aligned_start += (align_sectors - (aligned_start % align_sectors));
         }
 
         const plan_end = aligned_start + needed_sectors - 1;
@@ -227,7 +271,7 @@ pub const Disk = struct {
             return error.InsufficientSpace;
         }
 
-        const plan_bytes = needed_sectors * SectorSize;
+        const plan_bytes = needed_sectors * sec_size;
 
         // Check if there is remaining space in the gap after slicing
         var remaining: ?DiskGap = null;
@@ -235,13 +279,13 @@ pub const Disk = struct {
             const rem_start = plan_end + 1;
             const rem_end = gap.end_sector;
             const rem_count = rem_end - rem_start + 1;
-            if (rem_count >= Alignment1MiB) {
+            if (rem_count >= align_sectors) {
                 remaining = .{
                     .start_sector = rem_start,
                     .end_sector = rem_end,
                     .size_sectors = rem_count,
-                    .size_bytes = rem_count * SectorSize,
-                    .is_aligned = (rem_start % Alignment1MiB == 0),
+                    .size_bytes = rem_count * sec_size,
+                    .is_aligned = (rem_start % align_sectors == 0),
                 };
             }
         }

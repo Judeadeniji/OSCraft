@@ -1,0 +1,227 @@
+.TH OSCRAFT 1 "November 2026" "OSCraft 0.1.0" "User Commands"
+.SH NAME
+oscraft \- live disk partitioning, UEFI boot hygiene, and zero-reboot kexec switching
+.SH SYNOPSIS
+.B oscraft
+[\fI\,GLOBAL OPTIONS\/\fR] \fI\,COMMAND\/\fR [\fI\,COMMAND OPTIONS\/\fR]
+.SH DESCRIPTION
+.B oscraft
+is a command-line utility for live Linux storage management and reboot-free OS
+switching. It combines GPT/Btrfs partition expansion, ext4 and XFS online
+growth, UEFI NVRAM cleanup and bootloader regeneration, and ISO-to-kexec
+staging in a native Zig binary.
+.PP
+All mutating commands perform a dry run by default. Live execution requires
+\fB--dry-run=false\fR (or its equivalent) and root privileges, and every
+mutation is guarded by mount-table protection checks and a GPT header backup.
+.SH GLOBAL OPTIONS
+.TP
+.BR \-v ", " \-\-verbose
+Enable verbose diagnostic output.
+.TP
+.BR \-h ", " \-\-help
+Show top-level or subcommand help.
+.TP
+.B \-\-version
+Show the OSCraft version.
+.SH COMMANDS
+.SS scan
+Inspect physical disk topology and report unallocated gaps.
+.TP
+.BR \-d ", " \-\-disk " " \fI\,DEVICE\/\fR
+Target block device name, for example \fBsda\fR or \fBnvme0n1\fR.
+.SS expand
+Dynamically expand a mounted Btrfs filesystem into unallocated space.
+.TP
+.BR \-d ", " \-\-disk " " \fI\,DEVICE\/\fR
+Target block device name.
+.TP
+.BR \-m ", " \-\-mount " " \fI\,PATH\/\fR
+Target Btrfs mountpoint (default: \fB/\fR).
+.TP
+.BR \-s ", " \-\-size " " \fI\,SIZE\/\fR
+Desired expansion size (for example \fB50G\fR or \fB100GiB\fR). Leave empty to
+use the entire gap.
+.TP
+.BR \-n ", " \-\-dry-run =\fI\,BOOL\/\fR
+Simulate without modifying partitions or filesystems (default: \fBtrue\fR).
+.SS resize
+Grow an ext4 or XFS filesystem online after its partition or block device has
+been expanded. Refuses to run while processes hold open files on the target
+mountpoint unless \fB--force\fR is supplied.
+.TP
+.BR \-d ", " \-\-device " " \fI\,PATH\/\fR
+Mounted block device backing the filesystem, for example \fB/dev/sda2\fR.
+.TP
+.BR \-m ", " \-\-mount " " \fI\,PATH\/\fR
+Mountpoint of the online filesystem (default: \fB/\fR).
+.TP
+.BR \-f ", " \-\-fstype " " \fI\,TYPE\/\fR
+Filesystem type: \fBauto\fR, \fBext4\fR, or \fBxfs\fR (default: \fBauto\fR).
+.TP
+.B \-\-allow-root
+Allow online growth of the filesystem mounted at \fB/\fR.
+.TP
+.BR \-F ", " \-\-force
+Proceed even when processes hold open files on the target mountpoint.
+.TP
+.BR \-n ", " \-\-dry-run =\fI\,BOOL\/\fR
+Simulate without modifying the filesystem (default: \fBtrue\fR).
+.SS btrfs
+Inspect Btrfs pools and manage member devices and balance operations.
+.TP
+.BR \-a ", " \-\-action " " \fI\,ACTION\/\fR
+Operation: \fBshow\fR, \fBusage\fR, \fBadd\fR, \fBremove\fR, or \fBbalance\fR
+(default: \fBshow\fR).
+.TP
+.BR \-m ", " \-\-mount " " \fI\,PATH\/\fR
+Target Btrfs mountpoint (default: \fB/\fR).
+.TP
+.BR \-d ", " \-\-device " " \fI\,PATH\/\fR
+Member block device path for \fBadd\fR or \fBremove\fR.
+.TP
+.BR \-b ", " \-\-balance-op " " \fI\,OP\/\fR
+Balance operation: \fBstart\fR, \fBstatus\fR, \fBpause\fR, \fBresume\fR, or
+\fBcancel\fR (default: \fBstatus\fR).
+.TP
+.BR \-f ", " \-\-force
+Force device addition even when a filesystem signature is present.
+.TP
+.B \-\-allow-root
+Allow mutating operations on the protected root filesystem.
+.TP
+.BR \-n ", " \-\-dry-run =\fI\,BOOL\/\fR
+Simulate mutating operations (default: \fBtrue\fR).
+.SS boot-clean
+Inspect UEFI NVRAM entries and ESP directories for orphaned boot entries, and
+optionally delete or reorder entries.
+.TP
+.BR \-e ", " \-\-esp " " \fI\,PATH\/\fR
+Path to the EFI System Partition mountpoint (default: \fB/boot/efi\fR).
+.TP
+.BR \-b ", " \-\-delete-entry " " \fI\,XXXX\/\fR
+Four-digit hex UEFI \fBBoot####\fR identifier to delete.
+.TP
+.BR \-o ", " \-\-order " " \fI\,LIST\/\fR
+Comma-separated hex boot order to apply, for example \fB0001,0002\fR.
+.TP
+.B \-\-force-current
+Allow deleting the currently booted UEFI entry (dangerous).
+.TP
+.BR \-n ", " \-\-dry-run =\fI\,BOOL\/\fR
+Simulate without changing NVRAM or deleting files (default: \fBtrue\fR).
+.SS boot-regen
+Detect installed bootloaders on the ESP and dispatch the matching
+configuration regeneration command. Supported bootloaders are GRUB,
+systemd-boot, Limine, and rEFInd.
+.TP
+.BR \-e ", " \-\-esp " " \fI\,PATH\/\fR
+Absolute path to the EFI System Partition mountpoint (default:
+\fB/boot/efi\fR).
+.TP
+.BR \-k ", " \-\-kind " " \fI\,KIND\/\fR
+Bootloader: \fBauto\fR, \fBgrub\fR, \fBsystemd-boot\fR, \fBlimine\fR, or
+\fBrefind\fR (default: \fBauto\fR).
+.TP
+.B \-\-grub-config " " \fI\,PATH\/\fR
+Absolute GRUB configuration output path. Setting this switches the GRUB plan
+from \fBupdate-grub\fR to \fBgrub-mkconfig \-o\fR.
+.TP
+.BR \-n ", " \-\-dry-run =\fI\,BOOL\/\fR
+Simulate regeneration without running commands (default: \fBtrue\fR).
+.SS kexec-stage
+Stage and optionally execute an instant OS jump with kexec.
+.TP
+.B \-\-kernel " " \fI\,PATH\/\fR
+Path to the kernel image.
+.TP
+.B \-\-initrd " " \fI\,PATH\/\fR
+Path to the initial ramdisk image.
+.TP
+.BR \-c ", " \-\-cmdline " " \fI\,ARGS\/\fR
+Kernel command line; must include a live or toram flag (default:
+\fBtoram quiet splash\fR).
+.TP
+.BR \-n ", " \-\-dry-run =\fI\,BOOL\/\fR
+Simulate kexec loading and booting (default: \fBtrue\fR).
+.TP
+.BR \-e ", " \-\-execute
+Run \fBkexec \-e\fR after staging the kernel.
+.TP
+.BR \-u ", " \-\-unload
+Unload any currently staged kexec kernel instead of loading.
+.SS iso-kexec
+Inspect an ISO, extract its kernel and initrd into memory, stage them for
+kexec, and optionally boot in one command.
+.TP
+.B \-\-iso " " \fI\,PATH\/\fR
+Absolute path to the ISO image on disk.
+.TP
+.BR \-c ", " \-\-cmdline " " \fI\,ARGS\/\fR
+Kernel command-line override. By default the distro flavor template is
+rendered using the ISO label and path.
+.TP
+.BR \-s ", " \-\-stage-dir " " \fI\,PATH\/\fR
+Directory used to stage the extracted kernel and initrd for \fBkexec \-l\fR
+(default: \fB/run/oscraft/kexec\fR).
+.TP
+.BR \-e ", " \-\-execute
+Run \fBkexec \-e\fR after staging.
+.TP
+.BR \-n ", " \-\-dry-run =\fI\,BOOL\/\fR
+Simulate inspection, extraction, and boot (default: \fBtrue\fR).
+.SS loopback-gen
+Print a GRUB 2 loopback menu entry that boots an ISO without a physical USB
+drive.
+.TP
+.B \-\-iso " " \fI\,PATH\/\fR
+Absolute path to the ISO image on disk.
+.TP
+.BR \-t ", " \-\-title " " \fI\,TEXT\/\fR
+Menu entry title.
+.TP
+.BR \-f ", " \-\-flavor " " \fI\,FLAVOR\/\fR
+Distribution flavor: \fBauto\fR, \fBubuntu\fR, \fBarch\fR, \fBfedora\fR, or
+\fBgeneric\fR (default: \fBauto\fR).
+.SH SAFETY
+Mutating commands protect the root filesystem, \fB/boot\fR, the EFI System
+Partition, and swap from accidental modification. Overriding root protection
+requires the explicit \fB--allow-root\fR flag. Before mutating a partition
+table, OSCraft records a backup of the primary GPT header and entries under
+\fB/var/lib/oscraft/backups/\fR.
+.PP
+Live runs are intended to be reviewed first as dry runs. Running
+\fBiso-kexec --execute\fR or \fBkexec-stage --execute\fR immediately replaces
+the running kernel; ensure the target ISO boots correctly before doing so.
+.SH ENVIRONMENT
+.TP
+.B OSCRAFT_LIVE_TESTS
+Set to \fB1\fR as root to enable read-only live integration tests.
+.TP
+.B OSCRAFT_LIVE_MUTATE
+Set to \fB1\fR in addition to \fBOSCRAFT_LIVE_TESTS\fR to enable loopback-image
+mutation tests. Never enable on a production host.
+.SH FILES
+.TP
+.I /usr/bin/oscraft
+CLI executable invoked by \fBoscraftd\fR.
+.TP
+.I /etc/oscraft
+Reserved configuration directory.
+.TP
+.I /var/lib/oscraft/backups
+GPT header backup storage.
+.TP
+.I /run/oscraft/kexec
+Default staging directory for extracted ISO kernel and initrd files.
+.SH SEE ALSO
+.BR oscraftd (1),
+.BR oscraft-gui (1),
+.BR lsblk (8),
+.BR sgdisk (8),
+.BR btrfs (8),
+.BR efibootmgr (8),
+.BR kexec (8),
+.BR partprobe (8)
+.SH AUTHOR
+Oluwaferanmi Adeniji <https://github.com/Judeadeniji>

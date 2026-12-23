@@ -56,15 +56,45 @@ pub fn register(init_options: zli.InitOptions) !*zli.Command {
         .default_value = .{ .Bool = false },
     });
 
+    try cmd.addFlag(.{
+        .name = "unload",
+        .shortcut = "u",
+        .description = "Unload any currently staged kexec kernel (kexec -u) instead of loading",
+        .type = .Bool,
+        .default_value = .{ .Bool = false },
+    });
+
     return cmd;
 }
 
 pub fn execute(ctx: zli.CommandContext) !void {
+    const dry_run = ctx.flag("dry-run", bool);
+    const unload = ctx.flag("unload", bool);
+
+    const mode: exec.ExecutionMode = if (dry_run) .dry_run else .live;
+    var executor = exec.SystemExecutor.init(ctx.allocator, ctx.io, mode);
+    defer executor.deinit();
+
+    if (unload) {
+        try runKexecUnload(ctx.allocator, &executor, ctx.writer);
+        return;
+    }
+
     const kernel = ctx.getArg("kernel") orelse return error.MissingKernelArgument;
     const initrd = ctx.getArg("initrd") orelse return error.MissingInitrdArgument;
     const cmdline = ctx.flag("cmdline", []const u8);
-    const dry_run = ctx.flag("dry-run", bool);
     const execute_jump = ctx.flag("execute", bool);
+
+    if (mode == .live) {
+        verifyFileExists(ctx.io, kernel) catch {
+            try ctx.writer.print("Error: Kernel image not found or unreadable: {s}\n", .{kernel});
+            return error.KernelFileNotFound;
+        };
+        verifyFileExists(ctx.io, initrd) catch {
+            try ctx.writer.print("Error: Initrd image not found or unreadable: {s}\n", .{initrd});
+            return error.InitrdFileNotFound;
+        };
+    }
 
     const plan = kexec.KexecStagePlan{
         .kernel_path = kernel,
@@ -72,11 +102,34 @@ pub fn execute(ctx: zli.CommandContext) !void {
         .cmdline = cmdline,
     };
 
-    const mode: exec.ExecutionMode = if (dry_run) .dry_run else .live;
-    var executor = exec.SystemExecutor.init(ctx.allocator, ctx.io, mode);
-    defer executor.deinit();
-
     try runKexecStage(ctx.allocator, &executor, plan, execute_jump, ctx.writer);
+}
+
+fn verifyFileExists(io: std.Io, path: []const u8) !void {
+    var file = if (std.fs.path.isAbsolute(path))
+        try std.Io.Dir.openFileAbsolute(io, path, .{})
+    else
+        try std.Io.Dir.cwd().openFile(io, path, .{});
+    file.close(io);
+}
+
+/// Dispatches `kexec -u` to unload any staged kernel.
+pub fn runKexecUnload(
+    allocator: std.mem.Allocator,
+    executor: *exec.SystemExecutor,
+    writer: *std.Io.Writer,
+) !void {
+    const unload_args = try kexec.KexecStagePlan.buildUnloadArgs(allocator);
+    defer allocator.free(unload_args);
+
+    if (executor.mode == .dry_run) {
+        try writer.print("Unload Plan for Zero-Reboot kexec (DRY-RUN):\n", .{});
+        try writer.print("  [DRY-RUN] kexec -u\n", .{});
+        try writer.print("\nTo apply live, re-run with --unload --dry-run=false\n", .{});
+    } else {
+        try writer.print("Unloading staged kexec kernel (kexec -u)...\n", .{});
+    }
+    try executor.dispatch(unload_args);
 }
 
 /// Validates `plan` and dispatches `kexec -l` (and `kexec -e` when `execute_jump` is true).

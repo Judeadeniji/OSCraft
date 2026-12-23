@@ -83,7 +83,7 @@ pub fn execute(ctx: zli.CommandContext) !void {
     }
 
     // 1. Probe target disk
-    var maybe_disk: ?disk.Disk = probe.probeFromSysfs(ctx.allocator, ctx.io, dev_path) catch null;
+    var maybe_disk: ?disk.Disk = probe.probeWithMetadata(ctx.allocator, ctx.io, dev_path) catch null;
     if (maybe_disk == null) {
         const sfdisk_args = [_][]const u8{ "sfdisk", "-d", dev_path };
         const run_res = std.process.run(ctx.allocator, ctx.io, .{ .argv = &sfdisk_args }) catch |err| {
@@ -150,7 +150,15 @@ pub fn execute(ctx: zli.CommandContext) !void {
     defer ctx.allocator.free(btrfs_args);
 
     if (dry_run) {
+        const backup_plan = safety.GptBackupPlan{ .disk_device = plan.disk_node };
+        const backup_path = try backup_plan.targetPath(ctx.allocator, safety.nowUnixSeconds(ctx.io));
+        defer ctx.allocator.free(backup_path);
         try ctx.writer.print("Simulated Command Sequence:\n", .{});
+        try ctx.writer.print("  0. GPT backup: mkdir -p {s} && dd if={s} of={s} bs=512 count=34\n", .{
+            backup_plan.backup_directory,
+            backup_plan.disk_device,
+            backup_path,
+        });
         try ctx.writer.print("  1. sgdisk {s} {s} {s}\n", .{ create_args[1], create_args[2], create_args[3] });
         try ctx.writer.print("  2. partprobe {s}\n", .{plan.disk_node});
         try ctx.writer.print("  3. btrfs device add -f {s} {s}\n\n", .{ plan.new_part_node, plan.mount_point });
@@ -159,8 +167,23 @@ pub fn execute(ctx: zli.CommandContext) !void {
     }
 
     // Live Execution
+    // 5. Safety guardrails against /proc/mounts before touching live disks
+    verifyLiveMounts(ctx.allocator, ctx.io, dev_path, plan.new_part_node, mount_point) catch |err| {
+        try ctx.writer.print("Safety check blocked live expansion: {t}\n", .{err});
+        return;
+    };
+
     var executor = exec.SystemExecutor.init(ctx.allocator, ctx.io, .live);
     defer executor.deinit();
+
+    // 0. Back up GPT headers before mutating the partition table.
+    try safety.dispatchGptBackup(
+        ctx.allocator,
+        &executor,
+        plan.disk_node,
+        safety.nowUnixSeconds(ctx.io),
+        ctx.writer,
+    );
 
     try ctx.writer.print("Executing Step 1: Creating partition {s}...\n", .{plan.new_part_node});
     executor.dispatch(create_args) catch |err| {
@@ -184,4 +207,49 @@ pub fn execute(ctx: zli.CommandContext) !void {
         plan.sizeGiB(),
         plan.mount_point,
     });
+}
+
+/// Validates parsed `/proc/mounts` entries against safety guardrails and verifies the target mount is Btrfs.
+pub fn validateLiveMountsContent(
+    allocator: std.mem.Allocator,
+    mounts_content: []const u8,
+    disk_path: []const u8,
+    new_part_path: []const u8,
+    mount_point: []const u8,
+) !void {
+    const mounts = try safety.parseProcMounts(allocator, mounts_content);
+    defer allocator.free(mounts);
+
+    try safety.assertNotProtected(mounts, disk_path);
+    try safety.assertNotProtected(mounts, new_part_path);
+
+    var found_btrfs_mount = false;
+    for (mounts) |entry| {
+        if (std.mem.eql(u8, entry.mount_point, mount_point)) {
+            if (disk.FilesystemType.fromString(entry.fs_type) == .btrfs) {
+                found_btrfs_mount = true;
+                break;
+            }
+            return error.TargetMountNotBtrfs;
+        }
+    }
+    if (!found_btrfs_mount) return error.TargetMountNotFound;
+}
+
+fn verifyLiveMounts(
+    allocator: std.mem.Allocator,
+    io: std.Io,
+    disk_path: []const u8,
+    new_part_path: []const u8,
+    mount_point: []const u8,
+) !void {
+    var file = try std.Io.Dir.openFileAbsolute(io, "/proc/mounts", .{});
+    defer file.close(io);
+
+    var rbuf: [4096]u8 = undefined;
+    var reader = std.Io.File.Reader.init(file, io, &rbuf);
+    const content = try reader.interface.allocRemaining(allocator, .limited(1024 * 1024));
+    defer allocator.free(content);
+
+    try validateLiveMountsContent(allocator, content, disk_path, new_part_path, mount_point);
 }

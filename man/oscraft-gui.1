@@ -1,0 +1,41 @@
+.TH OSCRAFT-GUI 1 "November 2026" "OSCraft 0.1.0" "User Commands"
+.SH NAME
+oscraft-gui \- native graphical interface for OSCraft
+.SH SYNOPSIS
+.B oscraft-gui
+[\fI\,OPTIONS\/\fR]
+.SH DESCRIPTION
+.B oscraft-gui
+starts the OSCraft desktop application, a native window rendered with
+\fBnanoui\fR native widgets. The GUI probes block devices from \fB/sys/block\fR,
+displays disk topology, and provides kexec dry-run and confirmed live controls.
+.PP
+The GUI runs with the privileges of the invoking user. Interactive live
+operations are intended to be performed through the privileged
+\fBoscraftd\fR daemon and Polkit rather than by running the whole desktop
+application as root.
+.SH OPTIONS
+.TP
+.BR \-h ", " \-\-help
+Show application help, when supported by the runtime.
+.SH FILES
+.TP
+.I /usr/bin/oscraft-gui
+Graphical executable installed by the OSCraft package.
+.TP
+.I /run/oscraftd.sock
+Privileged daemon socket used for authorized live operations.
+.SH ENVIRONMENT
+.TP
+.B OSCRAFT_LIVE_TESTS
+Set to \fB1\fR as root to enable read-only live integration tests in the test
+suite; not used by the GUI at runtime.
+.TP
+.B OSCRAFT_LIVE_MUTATE
+Set to \fB1\fR with \fBOSCRAFT_LIVE_TESTS=1\fR to enable loopback mutation
+tests in the test suite.
+.SH SEE ALSO
+.BR oscraft (1),
+.BR oscraftd (1)
+.SH AUTHOR
+Oluwaferanmi Adeniji <https://github.com/Judeadeniji>

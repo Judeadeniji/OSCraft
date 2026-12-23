@@ -47,11 +47,21 @@ test "flow: cli command tree initialization and registration" {
     try testing.expect(expand_cmd.?.flags_by_name.contains("size"));
     try testing.expect(expand_cmd.?.flags_by_name.contains("dry-run"));
 
+    // Verify btrfs subcommand
+    const btrfs_cmd = root.findCommand("btrfs");
+    try testing.expect(btrfs_cmd != null);
+    try testing.expect(btrfs_cmd.?.flags_by_name.contains("action"));
+    try testing.expect(btrfs_cmd.?.flags_by_name.contains("mount"));
+    try testing.expect(btrfs_cmd.?.flags_by_name.contains("device"));
+    try testing.expect(btrfs_cmd.?.flags_by_name.contains("balance-op"));
+    try testing.expect(btrfs_cmd.?.flags_by_name.contains("dry-run"));
+
     // Verify boot-clean subcommand
     const boot_clean_cmd = root.findCommand("boot-clean");
     try testing.expect(boot_clean_cmd != null);
     try testing.expect(boot_clean_cmd.?.flags_by_name.contains("esp"));
     try testing.expect(boot_clean_cmd.?.flags_by_name.contains("dry-run"));
+    try testing.expect(boot_clean_cmd.?.flags_by_name.contains("order"));
 
     // Verify kexec-stage subcommand
     const kexec_cmd = root.findCommand("kexec-stage");
@@ -63,4 +73,24 @@ test "flow: cli command tree initialization and registration" {
     try testing.expect(loopback_cmd != null);
     try testing.expect(loopback_cmd.?.flags_by_name.contains("title"));
     try testing.expect(loopback_cmd.?.flags_by_name.contains("flavor"));
+
+    // Verify resize subcommand
+    const resize_cmd = root.findCommand("resize");
+    try testing.expect(resize_cmd != null);
+    try testing.expect(resize_cmd.?.flags_by_name.contains("device"));
+    try testing.expect(resize_cmd.?.flags_by_name.contains("mount"));
+    try testing.expect(resize_cmd.?.flags_by_name.contains("allow-root"));
+    try testing.expect(resize_cmd.?.flags_by_name.contains("dry-run"));
+
+    // Verify boot-regen subcommand
+    const boot_regen_cmd = root.findCommand("boot-regen");
+    try testing.expect(boot_regen_cmd != null);
+    try testing.expect(boot_regen_cmd.?.flags_by_name.contains("kind"));
+    try testing.expect(boot_regen_cmd.?.flags_by_name.contains("grub-config"));
+
+    // Verify iso-kexec subcommand
+    const iso_kexec_cmd = root.findCommand("iso-kexec");
+    try testing.expect(iso_kexec_cmd != null);
+    try testing.expect(iso_kexec_cmd.?.flags_by_name.contains("stage-dir"));
+    try testing.expect(iso_kexec_cmd.?.flags_by_name.contains("execute"));
 }

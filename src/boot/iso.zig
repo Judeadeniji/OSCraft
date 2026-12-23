@@ -62,6 +62,8 @@ pub fn detectDistroFlavor(volume_or_filename: []const u8) kexec.DistroFlavor {
 }
 
 /// Resolves standard kernel and initrd paths for a distribution flavor.
+/// Command-line templates come from `kexec.CmdlineTemplates` so the ISO
+/// inspector and kexec engine can never drift apart.
 pub fn resolvePathsForFlavor(flavor: kexec.DistroFlavor) struct {
     kernel: []const u8,
     initrd: []const u8,
@@ -71,24 +73,38 @@ pub fn resolvePathsForFlavor(flavor: kexec.DistroFlavor) struct {
         .ubuntu_casper => .{
             .kernel = "/casper/vmlinuz",
             .initrd = "/casper/initrd",
-            .cmdline = "boot=casper iso-scan/filename={iso} toram quiet splash",
+            .cmdline = kexec.CmdlineTemplates.ubuntu_casper,
         },
         .arch_iso => .{
             .kernel = "/arch/boot/x86_64/vmlinuz-linux",
             .initrd = "/arch/boot/x86_64/initramfs-linux.img",
-            .cmdline = "img_loop={iso} copytoram quiet",
+            .cmdline = kexec.CmdlineTemplates.arch_iso,
         },
         .fedora_dracut => .{
             .kernel = "/images/pxeboot/vmlinuz",
             .initrd = "/images/pxeboot/initrd.img",
-            .cmdline = "root=live:CDLABEL={vol} rd.live.image rd.live.ram quiet",
+            .cmdline = kexec.CmdlineTemplates.fedora_dracut,
         },
         .generic => .{
             .kernel = "/vmlinuz",
             .initrd = "/initrd",
-            .cmdline = "toram quiet",
+            .cmdline = kexec.CmdlineTemplates.generic,
         },
     };
+}
+
+/// Renders the inspection's default command line with its ISO path and volume ID.
+pub fn renderInspectionCmdline(
+    allocator: std.mem.Allocator,
+    inspection: IsoInspection,
+    iso_path: []const u8,
+) ![]const u8 {
+    return kexec.renderCmdlineTemplate(
+        allocator,
+        inspection.default_cmdline,
+        iso_path,
+        inspection.volume_id,
+    );
 }
 
 /// Inspects the header bytes of an ISO file (at least 34 KiB) and determines its volume ID and paths.
@@ -123,6 +139,20 @@ pub fn inspectIsoHeaderBytes(header_data: []const u8, fallback_filename: []const
         .initrd_in_iso = paths.initrd,
         .default_cmdline = paths.cmdline,
     };
+}
+
+/// Opens an ISO file at an absolute path, reads the first 34 KiB into `header_buf`,
+/// and parses its ISO9660 Primary Volume Descriptor.
+pub fn inspectIsoFile(
+    io: std.Io,
+    iso_path: []const u8,
+    header_buf: *[PvdOffset + IsoSectorSize]u8,
+) !IsoInspection {
+    var file = try std.Io.Dir.openFileAbsolute(io, iso_path, .{});
+    defer file.close(io);
+
+    const n = try file.readPositionalAll(io, header_buf, 0);
+    return inspectIsoHeaderBytes(header_buf[0..n], iso_path);
 }
 
 fn containsIgnoreCase(haystack: []const u8, needle: []const u8) bool {

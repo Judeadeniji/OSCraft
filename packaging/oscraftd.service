@@ -1,0 +1,13 @@
+[Unit]
+Description=OSCraft privileged helper daemon
+Documentation=man:oscraftd(1)
+After=local-fs.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/oscraftd
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

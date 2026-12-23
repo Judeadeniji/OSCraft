@@ -1,0 +1,94 @@
+.TH OSCRAFTD 1 "November 2026" "OSCraft 0.1.0" "System Administration"
+.SH NAME
+oscraftd \- privileged OSCraft IPC daemon
+.SH SYNOPSIS
+.B oscraftd
+[\fI\,OPTIONS\/\fR]
+.SH DESCRIPTION
+.B oscraftd
+is a root-run daemon that exposes OSCraft operations to unprivileged local
+clients over a Unix-domain socket. Requests are newline-delimited JSON objects.
+Each request is validated against a strict action and flag allowlist before it
+is converted into an \fBoscraft\fR CLI invocation with bounded runtime and
+output limits.
+.PP
+Live mutations require Polkit authorization for the \fBorg.oscraft.mutate\fR
+action. The daemon obtains the peer process identifier and user identifier from
+the socket using \fBSO_PEERCRED\fR and calls \fBpkcheck\fR with the peer process
+identifier. Root is implicitly authorized. If peer credentials are unavailable
+or \fBpkcheck\fR is missing or rejects the request, the request is denied.
+.SH OPTIONS
+.TP
+.B \-\-socket " " \fI\,PATH\/\fR
+Unix-domain socket path (default: \fB/run/oscraftd.sock\fR). A stale socket at
+this path is removed before listening.
+.TP
+.B \-\-cli-bin " " \fI\,PATH\/\fR
+Path to the OSCraft CLI binary (default: \fB/usr/bin/oscraft\fR).
+.TP
+.B \-\-once
+Handle a single connection and exit. Useful for socket-activated or test
+deployments.
+.TP
+.BR \-h ", " \-\-help
+Show command-line help.
+.SH PROTOCOL
+Clients connect to the Unix socket and send one JSON object followed by a
+newline. The daemon replies with one JSON object followed by a newline.
+.PP
+Request fields:
+.TP
+.B action
+One of \fBping\fR, \fBscan\fR, \fBexpand\fR, \fBresize\fR, \fBbtrfs\fR,
+\fBboot-clean\fR, \fBboot-regen\fR, \fBkexec-stage\fR, \fBiso-kexec\fR, or
+\fBloopback-gen\fR.
+.TP
+.B args
+Optional array of CLI arguments. Flags and positionals are checked against the
+per-action schema; unknown flags, control characters, oversized arguments, and
+invalid values are rejected.
+.TP
+.B live
+Optional boolean. Live mode must also be requested in \fBargs\fR with
+\fB--dry-run=false\fR on mutating actions; mismatches are rejected.
+.PP
+Response fields include \fBok\fR, \fIaction\/\fR, \fIdry_run\/\fR,
+\fIexit_code\/\fR, \fIstdout\/\fR, \fIstderr\/\fR, and \fIerror_message\/\fR
+when applicable.
+.PP
+Example:
+.PP
+.nf
+$ printf '{"action":"ping"}\n' | socat - UNIX-CONNECT:/run/oscraftd.sock
+{"ok":true,"action":"ping","dry_run":true,"stdout":"pong\n"}
+.fi
+.SH SECURITY
+The socket is restricted to mode \fB0660\fR and owned by \fBroot:oscraft\fR
+when the \fBoscraft\fR group exists, otherwise \fBroot:root\fR. Add trusted
+users to the \fBoscraft\fR group using the system \fBsysusers\fR configuration
+shipped with the package. Group membership alone never authorizes live
+mutations; Polkit is still enforced for every live request.
+.PP
+The daemon processes one connection at a time. CLI subprocesses are limited to
+600 seconds, and output is capped at 1 MiB per stream.
+.SH FILES
+.TP
+.I /run/oscraftd.sock
+Default Unix-domain socket.
+.TP
+.I /usr/share/polkit-1/actions/org.oscraft.policy
+Polkit policy defining \fBorg.oscraft.mutate\fR.
+.TP
+.I /usr/lib/systemd/system/oscraftd.service
+Systemd service unit.
+.TP
+.I /usr/lib/sysusers.d/oscraft.conf
+Creates the \fBoscraft\fR system group.
+.SH SEE ALSO
+.BR oscraft (1),
+.BR oscraft-gui (1),
+.BR pkcheck (1),
+.BR systemd.service (5),
+.BR sysusers.d (5)
+.SH AUTHOR
+Oluwaferanmi Adeniji <https://github.com/Judeadeniji>
